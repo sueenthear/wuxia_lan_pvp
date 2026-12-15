@@ -275,6 +275,7 @@ class ServerFighter {
     this.execBeats = [false, false, false];
     this.execOrigin = null;
     this.execLethal = false;
+    this.freeAimYaw = null;
     this.moveInput = { f: 0, r: 0 };
   }
 
@@ -337,8 +338,10 @@ class ServerFighter {
     this.queuedCombo = false;
   }
 
-  faceTarget(opp, speed = 1.0) {
-    const desired = Math.atan2(opp.x - this.x, opp.z - this.z);
+  faceTarget(opp, speed = 1.0, forceOpp = false) {
+    const desired = (!forceOpp && this.freeAimYaw !== null)
+      ? this.freeAimYaw
+      : Math.atan2(opp.x - this.x, opp.z - this.z);
     this.yaw = speed >= 1.0 ? desired : lerpAngle(this.yaw, desired, speed);
   }
 
@@ -437,7 +440,7 @@ class ServerFighter {
   startCounter(opp) {
     const m = this.startupMult();
     const hitT = 0.14 * m;
-    this.faceTarget(opp, 1.0);
+    this.faceTarget(opp, 1.0, true);
     this.setState(ST.COUNTER, 0.36 + hitT);
     this.moveHitT = hitT;
     this.moveLungeT = hitT + 0.02;
@@ -450,7 +453,7 @@ class ServerFighter {
   startThrust(opp) {
     const m = this.startupMult();
     const hitT = 0.22 * m;
-    this.faceTarget(opp, 1.0);
+    this.faceTarget(opp, 1.0, true);
     this.thrustStart = { x: this.x, z: this.z };
     const dx = opp.x - this.x, dz = opp.z - this.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -481,14 +484,20 @@ class ServerFighter {
     if ((!this.canAct() && !canCancelHeavy) || !this.canDash()) return false;
     const cancelledHeavy = canCancelHeavy;
     this.holdingHeavy = false;
-    const dx = opp.x - this.x, dz = opp.z - this.z;
-    const dist = Math.hypot(dx, dz) || 1;
-    const fx = dx / dist, fz = dz / dist;
+    let fx, fz;
+    if (this.freeAimYaw !== null) {
+      fx = Math.sin(this.freeAimYaw); fz = Math.cos(this.freeAimYaw);
+    } else {
+      const dx = opp.x - this.x, dz = opp.z - this.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      fx = dx / dist; fz = dz / dist;
+    }
     const rx = -fz, rz = fx;
     let vx = fx * mf + rx * mr;
     let vz = fz * mf + rz * mr;
     const vl = Math.hypot(vx, vz);
-    if (vl < 0.05) { vx = -fx; vz = -fz; } else { vx /= vl; vz /= vl; }
+    if (vl < 0.05) { vx = this.freeAimYaw !== null ? fx : -fx; vz = this.freeAimYaw !== null ? fz : -fz; } else { vx /= vl; vz /= vl; }
+    if (this.freeAimYaw !== null) this.yaw = Math.atan2(vx, vz);
     this.vx = vx * 13.5;
     this.vz = vz * 13.5;
     if (this.dashCharges === COMBAT.DASH_MAX_CHARGES) {
@@ -517,8 +526,8 @@ class ServerFighter {
     this.holdingHeavy = false;
     this.dashFeintTimer = 0;
     opp.holdingHeavy = false;
-    this.faceTarget(opp, 1.0);
-    opp.faceTarget(this, 1.0);
+    this.faceTarget(opp, 1.0, true);
+    opp.faceTarget(this, 1.0, true);
 
     const dx = opp.x - this.x, dz = opp.z - this.z;
     const d = Math.hypot(dx, dz) || 1;
@@ -810,6 +819,12 @@ class DuelRoom {
     const f = client.role === 'p1' ? this.f1 : this.f2;
     const opp = client.role === 'p1' ? this.f2 : this.f1;
     if (!f || !opp) return;
+
+    if (typeof msg.freeYaw === 'number' && Number.isFinite(msg.freeYaw)) {
+      f.freeAimYaw = normAngle(msg.freeYaw);
+    } else if (msg.locked === true) {
+      f.freeAimYaw = null;
+    }
 
     if (msg.action === 'move') {
       let mf = clamp(Number(msg.f) || 0, -1, 1);
@@ -1118,10 +1133,21 @@ class DuelRoom {
 
     switch (f.state) {
       case ST.IDLE: {
-        f.faceTarget(opp, Math.min(1, dt * 12));
         const spd = f.stanceBroken ? 4.3 : 5.3;
-        const tvx = (toX * f.moveInput.f + rightX * f.moveInput.r) * spd;
-        const tvz = (toZ * f.moveInput.f + rightZ * f.moveInput.r) * spd;
+        let tvx, tvz;
+        if (f.freeAimYaw !== null) {
+          const cfx = Math.sin(f.freeAimYaw), cfz = Math.cos(f.freeAimYaw);
+          const crx = -cfz, crz = cfx;
+          tvx = (cfx * f.moveInput.f + crx * f.moveInput.r) * spd;
+          tvz = (cfz * f.moveInput.f + crz * f.moveInput.r) * spd;
+          if (Math.hypot(tvx, tvz) > 0.35) {
+            f.yaw = lerpAngle(f.yaw, Math.atan2(tvx, tvz), Math.min(1, dt * 13));
+          }
+        } else {
+          f.faceTarget(opp, Math.min(1, dt * 12));
+          tvx = (toX * f.moveInput.f + rightX * f.moveInput.r) * spd;
+          tvz = (toZ * f.moveInput.f + rightZ * f.moveInput.r) * spd;
+        }
         f.vx = lerp(f.vx, tvx, Math.min(1, dt * 12));
         f.vz = lerp(f.vz, tvz, Math.min(1, dt * 12));
         break;

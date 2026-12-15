@@ -367,6 +367,99 @@
     color: #fff2c2;
   }
 
+  /* 1v3 Squad Mini Status Bar (三英战吕布) */
+  .squad-bar {
+    display: none;
+    gap: 6px;
+    margin-top: 2px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    max-width: 440px;
+  }
+  .squad-chip {
+    background: rgba(12, 17, 28, 0.82);
+    border: 1px solid rgba(232, 195, 106, 0.34);
+    border-radius: 3px;
+    padding: 3px 8px;
+    min-width: 108px;
+    font-size: 11px;
+    color: #ede3cf;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.2s ease;
+  }
+  .squad-chip.locked {
+    border-color: #6ef5dd;
+    box-shadow: 0 0 10px rgba(85, 224, 200, 0.45);
+  }
+  .squad-chip.dead {
+    opacity: 0.4;
+    border-color: rgba(160, 160, 160, 0.25);
+    text-decoration: line-through;
+  }
+  .squad-chip-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 3px;
+  }
+  .squad-chip-bar {
+    height: 4px;
+    background: rgba(255,255,255,0.12);
+    overflow: hidden;
+  }
+  .squad-chip-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #c9333a, #ff7b61);
+  }
+
+  /* Camera & Input Mode Pill (stacked cleanly above bottom-left controls) */
+  .bottom-left-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .cam-pill {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 3px;
+    background: rgba(8, 12, 22, 0.76);
+    border: 1px solid rgba(232, 195, 106, 0.34);
+    color: #dcd4c2;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 11.5px;
+    letter-spacing: 0.6px;
+    backdrop-filter: blur(5px);
+  }
+  .cam-pill .dot-on { color: #6ef5dd; font-weight: 700; }
+  .cam-pill .dot-free { color: #ffd46b; font-weight: 700; }
+
+  /* Challenge Mode Button Accent */
+  .diff-btn.challenge {
+    border-color: rgba(255, 126, 86, 0.55);
+    color: #ffd9c7;
+    background: rgba(66, 20, 18, 0.55);
+  }
+  .diff-btn.challenge:hover {
+    border-color: #ff9c6e;
+    background: rgba(105, 32, 24, 0.72);
+  }
+  .diff-btn.challenge.active {
+    border-color: #ffcf6e;
+    background: linear-gradient(135deg, rgba(168, 42, 32, 0.85), rgba(112, 58, 18, 0.85));
+    color: #fff6dc;
+    box-shadow: 0 0 14px rgba(255, 118, 72, 0.45);
+  }
+  .mode-desc {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    color: #c8e6df;
+    margin: -4px 0 12px;
+    min-height: 18px;
+    letter-spacing: 0.4px;
+  }
+
   /* Center Crest */
   .center-crest {
     display: flex;
@@ -1032,6 +1125,7 @@
         <span class="dash-meta" id="eDashMeta">3/3</span>
       </div>
       <div class="status-tags" id="eStatusTags"></div>
+      <div class="squad-bar" id="squadBar"></div>
     </div>
   </div>
 
@@ -1045,12 +1139,20 @@
 
   <!-- Bottom Legend & Counter Triangle -->
   <div class="bottom-hud">
-    <div class="controls-strip">
-      <div class="ctrl-item"><span class="key-cap feint">左键 / J</span><span>虚招 (克招架→绕背3连 · 滑步首击长突刺)</span></div>
-      <div class="ctrl-item"><span class="key-cap heavy">右键 / K</span><span>蓄劲 (克虚招2倍伤 · 满蓄剑气增宽且穿招75%)</span></div>
-      <div class="ctrl-item"><span class="key-cap parry">空格</span><span>招架 (克蓄劲→反击 · 挡剑气→突刺)</span></div>
-      <div class="ctrl-item"><span class="key-cap exec">F</span><span>破击 (破定处决)</span></div>
-      <div class="ctrl-item"><span class="key-cap">WASD</span><span>游步</span><span class="key-cap">Shift</span><span>滑步 (存3次/6s充能/0.5s连闪)</span></div>
+    <div class="bottom-left-col">
+      <div class="cam-pill" id="camPill">
+        <span><span class="dot-on" id="camLockText">◎ 目标锁定</span> (中键切换)</span>
+        <span style="opacity:0.38;">|</span>
+        <span><span id="camMouseText">鼠标自由</span> (Alt锁鼠)</span>
+        <span style="opacity:0.38;">|</span>
+        <span id="camZoomText">视距 6.2m (滚轮)</span>
+      </div>
+      <div class="controls-strip">
+      <div class="ctrl-item"><span class="key-cap feint">左键/J</span><span>虚招 (破招架3连 · 滑步首击长突刺)</span></div>
+      <div class="ctrl-item"><span class="key-cap heavy">右键/K</span><span>蓄劲 (2倍破虚 · 满蓄无限保/穿招75%)</span></div>
+      <div class="ctrl-item"><span class="key-cap parry">空格</span><span>招架</span><span class="key-cap exec">F</span><span>破击</span><span class="key-cap">Shift</span><span>滑步(3次)</span></div>
+      <div class="ctrl-item"><span class="key-cap">Alt</span><span>锁鼠</span><span class="key-cap">中键</span><span>锁/解锁目标</span><span class="key-cap">滚轮</span><span>缩放</span><span class="key-cap">F11</span><span>全屏</span></div>
+    </div>
     </div>
     <div class="triangle-card">
       <div class="triangle-title">三才克制 · 破定处决</div>
@@ -1065,16 +1167,17 @@
 
 <!-- Utility Controls -->
 <div class="util-bar" id="utilBar" style="display:none;">
+  <button class="util-btn" id="btnFullscreen">全屏 (F11)</button>
   <button class="util-btn" id="btnSound">音效: 开 (M)</button>
   <button class="util-btn" id="btnPause">暂停 (Esc)</button>
-  <button class="util-btn" id="btnRestart">重开</button>
+  <button class="util-btn" id="btnRestart">返回主界面</button>
 </div>
 
 <!-- Start Screen Overlay (LAN 2P Lobby + Solo Warmup) -->
 <div class="overlay" id="startOverlay">
   <div class="scroll-card" style="width:min(730px, 94vw); padding:24px 30px 22px;">
     <div class="game-title" style="font-size:clamp(32px,5vw,46px);">剑影无双</div>
-    <div class="game-subtitle" style="margin-bottom:14px;">月下竹林 · 3D武侠局域网双人对弈</div>
+    <div class="game-subtitle" style="margin-bottom:14px;">月下竹林 · 3D武侠双人对弈 v5.1</div>
 
     <div class="mode-tabs">
       <button class="mode-tab active" id="tabLan">局域网双人联机 (1v1)</button>
@@ -1173,17 +1276,24 @@
       <div class="stance-note">
         <strong>定力与破击（F键）：</strong>双方各有 <strong>5 格定力</strong>。每次对招劣势扣 1 格定力；归零进入 <strong>10 秒破定状态</strong>（期间<strong>所有招式前摇 +50%</strong>，10 秒后恢复满），近身按 <strong>F 键</strong> 可发动「<strong>破击处决</strong>」，对决约持续 4~5 轮破击。
       </div>
-      <div class="diff-row">
-        <span class="diff-label">对手境界</span>
+      <div class="diff-row" style="margin-bottom:8px;">
+        <span class="diff-label">常规对弈</span>
         <button class="diff-btn" data-diff="dummy">演武木桩</button>
         <button class="diff-btn" data-diff="easy">初入江湖</button>
         <button class="diff-btn active" data-diff="normal">江湖豪杰</button>
         <button class="diff-btn" data-diff="master">绝世宗师</button>
       </div>
+      <div class="diff-row" style="margin-bottom:10px;">
+        <span class="diff-label" style="color:#ff9e78;">绝境试炼</span>
+        <button class="diff-btn challenge" data-diff="luBu3">三英战吕布 (1v3)</button>
+        <button class="diff-btn challenge" data-diff="seaGod9">海神九考 (9连战)</button>
+        <button class="diff-btn challenge" data-diff="oneHit">片叶不沾身 (1血)</button>
+      </div>
+      <div class="mode-desc" id="modeDescText">江湖豪杰：全面攻防博弈，AI 会滑步闪避轻击、打断蓄力并拉扯走位。</div>
       <button class="primary-btn" id="btnStart">拔剑开战</button>
     </div>
 
-    <div class="hint-foot">左键=虚招（滑步首击长突刺） · 右键=蓄劲/满蓄剑气（增宽+穿招75%） · 空格=招架 · Shift=滑步（3次/6s充能/0.5s连闪） · F=破击</div>
+    <div class="hint-foot">左键=虚招 · 右键=蓄劲/无限满蓄 · 空格=招架 · Shift=3次滑步 · F=破击 · Alt=锁鼠 · 中键=锁/解锁目标 · 滚轮=缩放 · F11=全屏</div>
   </div>
 </div>
 
@@ -1196,11 +1306,12 @@
       · <strong>右键 / K</strong>：短按蓄劲（霸体克虚招双倍伤）/ 长按无限保持剑气（受击打断，满蓄锁定80伤·穿招75%=60伤且增宽判定）<br>
       · <strong>空格键 (Space)</strong>：招架（挡蓄劲触发反击 / 挡剑气触发突刺）<br>
       · <strong>F 键</strong>：对手定力为空（10秒破定期）时发动「破击」<br>
-      · <strong>WASD + Shift</strong>：游步与滑步（最多存3次、单次6s充能、0.5s连闪间隔，含无敌帧且可断蓄劲）
+      · <strong>WASD + Shift</strong>：游步与滑步（最多存3次、单次6s充能、0.5s连闪间隔，含无敌帧且可断蓄劲）<br>
+      · <strong>视角与系统</strong>：<strong>Alt</strong> 锁/解锁鼠标 · <strong>中键</strong> 锁/解锁目标（解锁可甩鼠转动作视角，1v3 支持 Tab/Q 切目标） · <strong>滚轮</strong> 拉远拉近 · <strong>F11</strong> 全屏
     </div>
     <div style="display:flex; gap:14px; justify-content:center;">
       <button class="primary-btn" id="btnResume" style="padding:10px 30px; font-size:17px;">继续对弈</button>
-      <button class="diff-btn" id="btnPauseRestart" style="padding:10px 22px; font-size:15px;">重新开始</button>
+      <button class="diff-btn" id="btnPauseRestart" style="padding:10px 22px; font-size:15px;">返回主界面</button>
     </div>
   </div>
 </div>
@@ -2759,7 +2870,13 @@ class Fighter {
     this.vx = 0; this.vz = 0;
     this.yaw = this.isPlayer ? Math.atan2(0.7, 6.8) : Math.atan2(-0.7, -6.8);
     this.hp = COMBAT.MAX_HP;
+    this.maxHp = COMBAT.MAX_HP;
     this.displayHp = COMBAT.MAX_HP;
+    this.title = '';
+    this.palette = null;
+    this.combatTarget = null;
+    this.squadRole = 'SOLO';
+    this.squadIdx = 0;
     this.stance = COMBAT.MAX_STANCE;
     this.stanceBroken = false;
     this.brokenTimer = 0;
@@ -2872,8 +2989,15 @@ class Fighter {
     this.queuedCombo = false;
   }
 
-  faceTarget(opp, speed = 1.0) {
-    const desired = Math.atan2(opp.x - this.x, opp.z - this.z);
+  faceTarget(opp, speed = 1.0, forceOpp = false) {
+    let desired;
+    if (!forceOpp && !net.active && this.isPlayer && !camState.targetLocked) {
+      desired = camState.freeYaw;
+    } else if (opp) {
+      desired = Math.atan2(opp.x - this.x, opp.z - this.z);
+    } else {
+      desired = this.yaw;
+    }
     this.yaw = speed >= 1.0 ? desired : lerpAngle(this.yaw, desired, speed);
   }
 
@@ -2993,9 +3117,10 @@ class Fighter {
   }
 
   startCounter(opp) {
+    const t = (!net.active && this.isPlayer && this.combatTarget && this.combatTarget.state !== ST.DEAD) ? this.combatTarget : opp;
     const m = this.startupMult();
     const hitT = 0.14 * m;
-    this.faceTarget(opp, 1.0);
+    this.faceTarget(t, 1.0, true);
     this.setState(ST.COUNTER, 0.36 + hitT);
     this.moveHitT = hitT;
     this.moveLungeT = hitT + 0.02;
@@ -3006,11 +3131,12 @@ class Fighter {
   }
 
   startThrust(opp) {
+    const t = (!net.active && this.isPlayer && this.combatTarget && this.combatTarget.state !== ST.DEAD) ? this.combatTarget : opp;
     const m = this.startupMult();
     const hitT = 0.22 * m;
-    this.faceTarget(opp, 1.0);
+    this.faceTarget(t, 1.0, true);
     this.thrustStart = { x: this.x, z: this.z };
-    const dx = opp.x - this.x, dz = opp.z - this.z;
+    const dx = t.x - this.x, dz = t.z - this.z;
     const dist = Math.hypot(dx, dz) || 1;
     const targetDist = Math.max(0, dist - 1.55);
     this.thrustEnd = {
@@ -3044,19 +3170,28 @@ class Fighter {
     if ((!this.canAct() && !canCancelHeavy) || !this.canDash()) return false;
     const cancelledHeavy = canCancelHeavy;
     this.holdingHeavy = false;
-    const dx = opp.x - this.x, dz = opp.z - this.z;
-    const dist = Math.hypot(dx, dz) || 1;
-    const fx = dx / dist, fz = dz / dist;
+    const freeMode = (!net.active && this.isPlayer && !camState.targetLocked);
+    let fx, fz;
+    if (freeMode) {
+      fx = Math.sin(camState.freeYaw);
+      fz = Math.cos(camState.freeYaw);
+    } else {
+      const dx = opp.x - this.x, dz = opp.z - this.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      fx = dx / dist; fz = dz / dist;
+    }
     const rx = -fz, rz = fx;
     let vx = fx * mf + rx * mr;
     let vz = fz * mf + rz * mr;
     const vl = Math.hypot(vx, vz);
     if (vl < 0.05) {
-      // Default step-back or lateral evade
-      vx = -fx; vz = -fz;
+      // In free action-cam mode default dash forward along camera; in lock-on default evade back
+      vx = freeMode ? fx : -fx;
+      vz = freeMode ? fz : -fz;
     } else {
       vx /= vl; vz /= vl;
     }
+    if (freeMode) this.yaw = Math.atan2(vx, vz);
     this.vx = vx * 13.5;
     this.vz = vz * 13.5;
     if (this.dashCharges === COMBAT.DASH_MAX_CHARGES) {
@@ -3082,18 +3217,27 @@ class Fighter {
   }
 
   tryExecution(opp) {
-    if (!opp.stanceBroken) return false;
-    if (opp.state === ST.EXEC_VICTIM || opp.state === ST.DEAD) return false;
-    // Allow launching Execution from IDLE, PARRY_READY, THRUST_READY, or light movement
+    // Allow launching Execution from IDLE, PARRY_READY, THRUST_READY
     if (!this.canAct() && this.state !== ST.PARRY_READY && this.state !== ST.THRUST_READY) return false;
-    const dist = Math.hypot(opp.x - this.x, opp.z - this.z);
+    let target = opp;
+    if (!net.active && this.isPlayer && enemies.length > 1) {
+      const valid = (e) => e && e.stanceBroken && e.state !== ST.EXEC_VICTIM && e.state !== ST.DEAD && Math.hypot(e.x - this.x, e.z - this.z) <= COMBAT.EXEC_RANGE;
+      if (!valid(target)) {
+        target = enemies.filter(valid).sort((a, b) => Math.hypot(a.x - this.x, a.z - this.z) - Math.hypot(b.x - this.x, b.z - this.z))[0];
+      }
+    }
+    if (!target || !target.stanceBroken) return false;
+    if (target.state === ST.EXEC_VICTIM || target.state === ST.DEAD) return false;
+    const dist = Math.hypot(target.x - this.x, target.z - this.z);
     if (dist > COMBAT.EXEC_RANGE) return false;
+    opp = target;
+    this.combatTarget = opp;
 
     this.holdingHeavy = false;
     this.dashFeintTimer = 0;
     if (this.isPlayer) sfx.stopChargeHum();
-    this.faceTarget(opp, 1.0);
-    opp.faceTarget(this, 1.0);
+    this.faceTarget(opp, 1.0, true);
+    opp.faceTarget(this, 1.0, true);
     opp.holdingHeavy = false;
     if (!this.isPlayer) sfx.stopChargeHum();
 
@@ -3174,7 +3318,8 @@ class Fighter {
     if (this.hp <= 0) {
       this.hp = 0;
       this.setState(ST.DEAD, 99);
-      game.endMatch(this.isPlayer ? 'lose' : 'win');
+      if (this.isPlayer) game.endMatch('lose');
+      else game.onEnemyDefeated(this);
       return;
     }
     if (wasCharging) {
@@ -3566,6 +3711,7 @@ function spawnSwordQi(owner, opp) {
   const hitRadius = isFull ? COMBAT.QI_HIT_RADIUS_MAX : lerp(COMBAT.QI_HIT_RADIUS_MIN, 2.25, chargeRatio);
   const qi = {
     owner, target: opp,
+    targets: (owner.isPlayer && !net.active) ? enemies : [opp],
     x: owner.x + dirX * 1.15,
     y: 1.22,
     z: owner.z + dirZ * 1.15,
@@ -3596,6 +3742,25 @@ function spawnSwordQi(owner, opp) {
 // 9. CORE WUXIA RPS COMBAT RESOLUTION ENGINE
 // ============================================================================
 function resolveMeleeStrike(atk, def, kind) {
+  if (atk.isPlayer && !net.active && enemies.length > 1) {
+    const pref = (atk.combatTarget && atk.combatTarget.state !== ST.DEAD) ? atk.combatTarget : def;
+    const list = enemies.filter(e => e.state !== ST.DEAD).sort((a, b) => {
+      if (a === pref) return -1;
+      if (b === pref) return 1;
+      return Math.hypot(a.x - atk.x, a.z - atk.z) - Math.hypot(b.x - atk.x, b.z - atk.z);
+    });
+    let rewarded = false;
+    for (const target of list) {
+      const res = resolveMeleeStrikeSingle(atk, target, kind, rewarded);
+      if (res === 'WRAPPED') break;
+      if (res === 'REWARDED') rewarded = true;
+    }
+    return;
+  }
+  resolveMeleeStrikeSingle(atk, def, kind, false);
+}
+
+function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
   const dist = Math.hypot(def.x - atk.x, def.z - atk.z);
   const reach = kind === 'FEINT'
     ? (atk.isDashFeint ? COMBAT.FEINT_DASH_RANGE : COMBAT.FEINT_RANGE)
@@ -3643,6 +3808,7 @@ function resolveMeleeStrike(atk, def, kind) {
       const rLen = Math.hypot(bx, bz);
       if (rLen > ARENA_RADIUS - 0.8) { bx *= (ARENA_RADIUS - 0.8) / rLen; bz *= (ARENA_RADIUS - 0.8) / rLen; }
 
+      atk.combatTarget = def;
       atk.wrapStart = { x: atk.x, z: atk.z };
       atk.wrapEnd = { x: bx, z: bz };
       atk.setState(ST.FEINT_WRAP, 0.22 * atk.startupMult());
@@ -3663,7 +3829,7 @@ function resolveMeleeStrike(atk, def, kind) {
           0.42
         );
       }
-      return;
+      return 'WRAPPED';
     }
 
     // 1B: 虚招 vs 蓄劲霸体 -> 蓄劲不受打断!
@@ -3726,6 +3892,7 @@ function resolveMeleeStrike(atk, def, kind) {
       atk.vx = -toX * 6.5; atk.vz = -toZ * 6.5;
       const broke = atk.loseStance(1, '蓄劲被招架');
       if (!broke) atk.setState(ST.STAGGER, 1.15);
+      def.combatTarget = atk;
       def.setState(ST.PARRY_READY, 0.92);
       return;
     }
@@ -3794,22 +3961,24 @@ function resolveMeleeStrike(atk, def, kind) {
     def.takeDamage(COMBAT.DMG_COUNTER, atk, '反击重创!', '#fff5cf', 1.36);
 
     // Bonus Counter Rewards: Stance restore + HP qi-heal + +1 Dash charge!
-    atk.grantDashCharge();
-    const healed = Math.min(COMBAT.COUNTER_HEAL, COMBAT.MAX_HP - atk.hp);
-    atk.hp = Math.min(COMBAT.MAX_HP, atk.hp + COMBAT.COUNTER_HEAL);
-    let restoredStance = false;
-    if (!atk.stanceBroken && atk.stance < COMBAT.MAX_STANCE) {
-      atk.stance++;
-      restoredStance = true;
+    if (!alreadyRewarded) {
+      atk.grantDashCharge();
+      const healed = Math.min(COMBAT.COUNTER_HEAL, atk.maxHp - atk.hp);
+      atk.hp = Math.min(atk.maxHp, atk.hp + COMBAT.COUNTER_HEAL);
+      let restoredStance = false;
+      if (!atk.stanceBroken && atk.stance < COMBAT.MAX_STANCE) {
+        atk.stance++;
+        restoredStance = true;
+      }
+      const bonusTxt = restoredStance
+        ? `+1 定力${healed > 0 ? ` · +${Math.round(healed)}气血` : ''}`
+        : (healed > 0 ? `+${Math.round(healed)} 气血` : '气势如虹!');
+      addFloatingText(atk.x, 2.35, atk.z, bonusTxt, '#7fffe8', 1.08);
+      spawnParticles({ x: atk.x, y: 1.2, z: atk.z, count: 16, color: [0.48, 1.0, 0.88], minSpd: 1.5, maxSpd: 5, type: 0 });
     }
-    const bonusTxt = restoredStance
-      ? `+1 定力${healed > 0 ? ` · +${Math.round(healed)}气血` : ''}`
-      : (healed > 0 ? `+${Math.round(healed)} 气血` : '气势如虹!');
-    addFloatingText(atk.x, 2.35, atk.z, bonusTxt, '#7fffe8', 1.08);
-    spawnParticles({ x: atk.x, y: 1.2, z: atk.z, count: 16, color: [0.48, 1.0, 0.88], minSpd: 1.5, maxSpd: 5, type: 0 });
 
     if (def.state !== ST.BROKEN_KNEEL && def.state !== ST.DEAD) def.setState(ST.HITSTUN, 0.58);
-    return;
+    return 'REWARDED';
   }
 
   // --- CASE 4: 格挡剑气后的突刺 (THRUST - High Reward: 56 dmg + Recover 1 Stance + Heal 25 HP + Reset Dash!) ---
@@ -3824,22 +3993,24 @@ function resolveMeleeStrike(atk, def, kind) {
     def.vx = toX * 8.6; def.vz = toZ * 8.6;
     def.takeDamage(COMBAT.DMG_THRUST, atk, '惊鸿突刺!', '#8ef7ff', 1.4);
 
-    atk.grantDashCharge();
-    const healed = Math.min(COMBAT.COUNTER_HEAL, COMBAT.MAX_HP - atk.hp);
-    atk.hp = Math.min(COMBAT.MAX_HP, atk.hp + COMBAT.COUNTER_HEAL);
-    let restoredStance = false;
-    if (!atk.stanceBroken && atk.stance < COMBAT.MAX_STANCE) {
-      atk.stance++;
-      restoredStance = true;
+    if (!alreadyRewarded) {
+      atk.grantDashCharge();
+      const healed = Math.min(COMBAT.COUNTER_HEAL, atk.maxHp - atk.hp);
+      atk.hp = Math.min(atk.maxHp, atk.hp + COMBAT.COUNTER_HEAL);
+      let restoredStance = false;
+      if (!atk.stanceBroken && atk.stance < COMBAT.MAX_STANCE) {
+        atk.stance++;
+        restoredStance = true;
+      }
+      const bonusTxt = restoredStance
+        ? `+1 定力${healed > 0 ? ` · +${Math.round(healed)}气血` : ''}`
+        : (healed > 0 ? `+${Math.round(healed)} 气血` : '破气乘势!');
+      addFloatingText(atk.x, 2.35, atk.z, bonusTxt, '#7fffe8', 1.08);
+      spawnParticles({ x: atk.x, y: 1.2, z: atk.z, count: 16, color: [0.55, 0.98, 1.0], minSpd: 1.5, maxSpd: 5, type: 0 });
     }
-    const bonusTxt = restoredStance
-      ? `+1 定力${healed > 0 ? ` · +${Math.round(healed)}气血` : ''}`
-      : (healed > 0 ? `+${Math.round(healed)} 气血` : '破气乘势!');
-    addFloatingText(atk.x, 2.35, atk.z, bonusTxt, '#7fffe8', 1.08);
-    spawnParticles({ x: atk.x, y: 1.2, z: atk.z, count: 16, color: [0.55, 0.98, 1.0], minSpd: 1.5, maxSpd: 5, type: 0 });
 
     if (def.state !== ST.BROKEN_KNEEL && def.state !== ST.DEAD) def.setState(ST.HITSTUN, 0.62);
-    return;
+    return 'REWARDED';
   }
 
   // --- CASE 5: 绕背3段连招 (WRAP_C1 / C2 / C3) ---
@@ -3883,12 +4054,15 @@ class WuxiaAI {
   }
   cfg() {
     if (this.difficulty === 'easy') {
-      return { reactDelay: 0.34, reactAcc: 0.42, dodgeLightChance: 0.22, footworkIQ: 0.45, cancelHeavyChance: 0.0, counterChance: 0.62, wrapComboChance: 0.65, aggression: 0.72, execChance: 0.72 };
+      return { reactDelay: 0.30, reactAcc: 0.48, dodgeLightChance: 0.28, footworkIQ: 0.55, cancelHeavyChance: 0.05, counterChance: 0.70, wrapComboChance: 0.72, aggression: 0.78, execChance: 0.78, interruptChargeChance: 0.32, fullQiBias: 0.20, dashFeintGapChance: 0.20 };
     }
     if (this.difficulty === 'master') {
-      return { reactDelay: 0.17, reactAcc: 0.78, dodgeLightChance: 0.56, footworkIQ: 1.0, cancelHeavyChance: 0.26, counterChance: 0.94, wrapComboChance: 0.95, aggression: 1.15, execChance: 0.96 };
+      return { reactDelay: 0.14, reactAcc: 0.85, dodgeLightChance: 0.62, footworkIQ: 1.0, cancelHeavyChance: 0.34, counterChance: 0.96, wrapComboChance: 0.96, aggression: 1.24, execChance: 0.98, interruptChargeChance: 0.74, fullQiBias: 0.50, dashFeintGapChance: 0.52 };
     }
-    return { reactDelay: 0.25, reactAcc: 0.62, dodgeLightChance: 0.42, footworkIQ: 0.80, cancelHeavyChance: 0.12, counterChance: 0.84, wrapComboChance: 0.86, aggression: 0.95, execChance: 0.88 };
+    if (this.difficulty === 'grandmaster') {
+      return { reactDelay: 0.12, reactAcc: 0.90, dodgeLightChance: 0.68, footworkIQ: 1.0, cancelHeavyChance: 0.42, counterChance: 0.98, wrapComboChance: 0.98, aggression: 1.32, execChance: 1.0, interruptChargeChance: 0.84, fullQiBias: 0.62, dashFeintGapChance: 0.62 };
+    }
+    return { reactDelay: 0.21, reactAcc: 0.70, dodgeLightChance: 0.48, footworkIQ: 0.88, cancelHeavyChance: 0.18, counterChance: 0.88, wrapComboChance: 0.90, aggression: 1.05, execChance: 0.92, interruptChargeChance: 0.55, fullQiBias: 0.36, dashFeintGapChance: 0.36 };
   }
   reset() {
     this.thinkTimer = 0.75;
@@ -3958,51 +4132,59 @@ class WuxiaAI {
       }
     }
 
-    // 4. React to incoming Sword-Qi projectile
-    const incomingQi = swordQis.find(q => q.target === ai && !q.deflected && Math.hypot(q.x - ai.x, q.z - ai.z) < 6.4);
+    // 4. React to incoming Sword-Qi projectile (supports multi-enemy targets array!)
+    const incomingQi = swordQis.find(q => (q.target === ai || (q.targets && q.targets.includes(ai))) && !q.deflected && Math.hypot(q.x - ai.x, q.z - ai.z) < 6.8);
     if (incomingQi && ai.canAct() && !this.reactPending) {
-      if (incomingQi.tier === 3 && ai.canDash() && Math.random() < 0.72) {
-        // Full-charge Sword-Qi penetrates Parry for 75% — smart AI prefers side-dashing it!
-        this.reactPending = { timer: rand(0.05, 0.13), action: 'DASH_SIDE' };
+      if (incomingQi.tier === 3 && ai.canDash() && Math.random() < 0.82) {
+        // Full-charge Sword-Qi penetrates Parry for 75% (60 dmg) — smart AI prefers side-dashing it!
+        this.reactPending = { timer: rand(0.04, 0.12), action: 'DASH_SIDE' };
       } else if (Math.random() < c.reactAcc + 0.1) {
-        this.reactPending = { timer: rand(0.05, c.reactDelay * 0.6), action: 'PARRY' };
+        this.reactPending = { timer: rand(0.04, c.reactDelay * 0.58), action: 'PARRY' };
       } else if (ai.canDash()) {
         this.reactPending = { timer: rand(0.05, 0.12), action: 'DASH_SIDE' };
       }
     }
 
-    // 5. React to Player's active moves (including Evasive Dash against Light/Feint attacks!)
-    if (ai.canAct() && !this.reactPending && dist < 4.6) {
-      if ((pl.state === ST.HEAVY_CHARGE && pl.chargeTime > 0.12) || (pl.state === ST.HEAVY_SLASH && pl.stateT < pl.moveHitT - 0.04)) {
+    // 5. React to Player's active moves (Interrupt Charge + Counter 疾影虚刺 + Evasive Dash!)
+    const isFlanker = (ai.squadRole === 'FLANK_L' || ai.squadRole === 'FLANK_R');
+    const reactMaxDist = (pl.state === ST.FEINT && pl.isDashFeint) ? 7.6 : (pl.state === ST.HEAVY_CHARGE ? 6.6 : 4.8);
+    if (ai.canAct() && !this.reactPending && dist < reactMaxDist) {
+      if (pl.state === ST.HEAVY_CHARGE && pl.chargeTime > 0.22) {
+        // Player is charging Sword-Qi (vulnerable to hit-interrupt!): interrupt with Feint or Dash->疾影虚刺!
+        if (dist < 3.6 && Math.random() < c.interruptChargeChance) {
+          this.reactPending = { timer: rand(0.06, c.reactDelay * 0.85), action: 'FEINT' };
+        } else if (dist >= 3.6 && dist < 6.5 && ai.canDash() && !isFlanker && Math.random() < c.interruptChargeChance * 0.65) {
+          this.reactPending = { timer: rand(0.06, c.reactDelay * 0.85), action: 'DASH_INTERRUPT' };
+        } else if (dist < 4.5 && Math.random() < c.reactAcc * 0.72) {
+          this.reactPending = { timer: rand(c.reactDelay * 0.6, c.reactDelay), action: 'PARRY' };
+        }
+      } else if (pl.state === ST.HEAVY_SLASH && pl.stateT < pl.moveHitT - 0.04 && dist < 4.6) {
         if (Math.random() < c.reactAcc) {
           const roll = Math.random();
-          if (roll < 0.74) {
-            this.reactPending = { timer: rand(c.reactDelay * 0.65, c.reactDelay * 1.08), action: 'PARRY' };
-          } else if (roll < 0.88 && ai.canDash()) {
-            this.reactPending = { timer: rand(0.08, c.reactDelay * 0.8), action: 'DASH_BACK' };
+          if (roll < 0.76) {
+            this.reactPending = { timer: rand(c.reactDelay * 0.55, c.reactDelay * 0.95), action: 'PARRY' };
+          } else if (roll < 0.90 && ai.canDash()) {
+            this.reactPending = { timer: rand(0.06, c.reactDelay * 0.75), action: 'DASH_BACK' };
           } else {
-            this.reactPending = { timer: rand(c.reactDelay * 0.65, c.reactDelay), action: 'HEAVY' };
+            this.reactPending = { timer: rand(c.reactDelay * 0.55, c.reactDelay * 0.9), action: 'HEAVY' };
           }
-        } else if (Math.random() < 0.32) {
-          // Mistake: tries Feint and gets punished for 2x damage by Player!
-          this.reactPending = { timer: rand(0.12, 0.24), action: 'FEINT' };
+        } else if (Math.random() < 0.24) {
+          this.reactPending = { timer: rand(0.12, 0.22), action: 'FEINT' };
         }
-      } else if (pl.isParrying() && dist < 3.6) {
+      } else if (pl.isParrying() && dist < 3.8 && (!isFlanker || Math.random() < 0.4)) {
         if (Math.random() < c.reactAcc) {
-          this.reactPending = { timer: rand(c.reactDelay * 0.7, c.reactDelay * 1.15), action: 'FEINT' };
-        } else if (Math.random() < 0.26) {
-          // Mistake: throws Heavy into Player's Parry!
+          this.reactPending = { timer: rand(c.reactDelay * 0.6, c.reactDelay * 1.02), action: 'FEINT' };
+        } else if (Math.random() < 0.20) {
           this.reactPending = { timer: 0.16, action: 'HEAVY' };
         }
-      } else if (pl.state === ST.FEINT && pl.stateT < pl.moveHitT - 0.03 && dist < 3.8) {
-        // Player throws Light Attack (虚招): AI responds with Evasive Slide-Dash OR Heavy Super-Armor Counter!
+      } else if (pl.state === ST.FEINT && pl.stateT < pl.moveHitT - 0.03 && dist < (pl.isDashFeint ? 7.6 : 3.9)) {
+        // Player throws Light Attack (虚招 / 疾影虚刺): Evasive Dash OR Heavy Super-Armor Counter!
         const r = Math.random();
-        const habitBoost = this.playerHabit.feint > 1.2 ? 0.12 : 0;
+        const habitBoost = this.playerHabit.feint > 1.2 ? 0.14 : 0;
         if (ai.canDash() && r < c.dodgeLightChance + habitBoost * 0.5) {
-          // Timed diagonal-back/sideways slide-dash using i-frames to dodge the light attack!
-          this.reactPending = { timer: rand(0.06, Math.min(0.19, c.reactDelay * 0.72)), action: 'DASH_EVADE' };
-        } else if (r < c.dodgeLightChance + c.reactAcc * 0.68) {
-          this.reactPending = { timer: rand(c.reactDelay * 0.55, c.reactDelay * 0.92), action: 'HEAVY' };
+          this.reactPending = { timer: rand(0.05, Math.min(0.17, c.reactDelay * 0.70)), action: 'DASH_EVADE' };
+        } else if (r < c.dodgeLightChance + c.reactAcc * 0.78) {
+          this.reactPending = { timer: rand(c.reactDelay * 0.48, c.reactDelay * 0.85), action: 'HEAVY' };
         }
       }
     }
@@ -4017,16 +4199,21 @@ class WuxiaAI {
           if (act === 'PARRY') { ai.startParry(pl); return; }
           if (act === 'FEINT') { ai.startFeint(pl); return; }
           if (act === 'HEAVY') {
-            this.aiQiTargetHold = 0.12; // Crisp tap heavy slash
+            this.aiQiTargetHold = 0.10; // Crisp tap heavy slash with super-armor!
             ai.startHeavyPress(pl);
             return;
           }
+          if (act === 'DASH_INTERRUPT') {
+            if (ai.startDash(pl, 1.0, this.strafeDir * 0.2)) {
+              this.reactPending = { timer: 0.21, action: 'FEINT' };
+              return;
+            }
+          }
           if (act === 'DASH_EVADE') {
-            // Diagonal back-sidestep to i-frame evade light attack and set up whiff punish!
             this.strafeDir = Math.random() < 0.5 ? -this.strafeDir : this.strafeDir;
             if (ai.startDash(pl, -0.62, this.strafeDir * 0.92)) {
               this.lastDodgedPlayerAttack = true;
-              this.thinkTimer = Math.min(this.thinkTimer, 0.36);
+              this.thinkTimer = Math.min(this.thinkTimer, 0.30);
               return;
             }
           }
@@ -4036,6 +4223,9 @@ class WuxiaAI {
           if (act === 'DASH_BACK') {
             if (ai.startDash(pl, -0.95, this.strafeDir * 0.35)) return;
           }
+        } else if (act === 'FEINT' && ai.state === ST.DASH && ai.stateT >= 0.18) {
+          ai.startFeint(pl);
+          return;
         }
       }
     }
@@ -4053,13 +4243,17 @@ class WuxiaAI {
       if (ai.stanceBroken) {
         this.footworkMode = 'BAIT';
         this.desiredRange = 7.2;
+      } else if (ai.squadRole === 'FLANK_L' || ai.squadRole === 'FLANK_R') {
+        this.footworkMode = 'FOOTSIE';
+        this.desiredRange = rand(4.3, 5.8);
+        this.strafeDir = ai.squadRole === 'FLANK_L' ? -1 : 1;
       } else if (ai.stance <= 1 && roll < 0.65) {
         this.footworkMode = 'BAIT';
         this.desiredRange = rand(4.2, 5.4);
-      } else if (roll < 0.42) {
+      } else if (roll < 0.48) {
         this.footworkMode = 'PRESSURE';
         this.desiredRange = rand(2.1, 2.75);
-      } else if (roll < 0.78) {
+      } else if (roll < 0.80) {
         this.footworkMode = 'FOOTSIE';
         this.desiredRange = rand(3.15, 4.05);
       } else {
@@ -4135,28 +4329,35 @@ class WuxiaAI {
       }
     }
 
-    this.thinkTimer -= dt * c.aggression;
+    this.thinkTimer -= dt * c.aggression * (isFlanker ? 0.48 : 1.0);
     if (this.thinkTimer <= 0) {
-      this.thinkTimer = rand(0.72, 1.42);
+      this.thinkTimer = rand(0.65, 1.30);
       // If AI is Stance Broken, dash away if player closes in
-      if (ai.stanceBroken && dist < 4.8 && ai.canDash() && Math.random() < 0.55) {
+      if (ai.stanceBroken && dist < 4.8 && ai.canDash() && Math.random() < 0.62) {
         ai.startDash(pl, -1, this.strafeDir * 0.55);
         return;
       }
 
-      if (dist > 4.8 && dist < 11.5) {
-        // Mid/Long range: Charge and unleash 3D Sword-Qi (scales hold time cleanly if broken!)
-        if (Math.random() < 0.62) {
-          this.aiQiTargetHold = rand(0.62, 1.12) * ai.startupMult();
+      if (dist > 4.6 && dist < 11.8) {
+        // Mid/Long range: Dash -> 疾影虚刺 gap-closer OR Full-charge / scaled 3D Sword-Qi!
+        if (!isFlanker && dist < 7.8 && ai.canDash() && ai.dashCharges >= 2 && Math.random() < c.dashFeintGapChance) {
+          if (ai.startDash(pl, 1.0, this.strafeDir * 0.15)) {
+            this.reactPending = { timer: 0.21, action: 'FEINT' };
+            return;
+          }
+        }
+        if (Math.random() < (isFlanker ? 0.48 : 0.68)) {
+          const wantFull = (Math.random() < c.fullQiBias);
+          this.aiQiTargetHold = (wantFull ? rand(1.28, 1.56) : rand(0.62, 1.05)) * ai.startupMult();
           ai.startHeavyPress(pl);
           return;
         }
-      } else if (dist <= 3.7) {
-        // Close-range duel mix-up (adapt gently to player habits)
+      } else if (dist <= 3.8) {
+        // Close-range duel mix-up (adapt to player habits)
         const r = Math.random();
-        const antiParryBias = this.playerHabit.parry > 1.3 ? 0.18 : 0;
-        const antiFeintBias = this.playerHabit.feint > 1.3 ? 0.18 : 0;
-        const antiHeavyBias = this.playerHabit.heavy > 1.3 ? 0.18 : 0;
+        const antiParryBias = this.playerHabit.parry > 1.3 ? 0.20 : 0;
+        const antiFeintBias = this.playerHabit.feint > 1.3 ? 0.20 : 0;
+        const antiHeavyBias = this.playerHabit.heavy > 1.3 ? 0.20 : 0;
 
         const wHeavy = 0.34 + antiFeintBias;
         const wFeint = 0.30 + antiParryBias;
@@ -4166,14 +4367,14 @@ class WuxiaAI {
         const pick = r * sum;
 
         if (pick < wHeavy) {
-          this.aiQiTargetHold = 0.16; // Snappy melee heavy telegraph
+          this.aiQiTargetHold = 0.14; // Snappy melee heavy telegraph
           ai.startHeavyPress(pl);
         } else if (pick < wHeavy + wFeint) {
           ai.startFeint(pl);
         } else if (pick < wHeavy + wFeint + wParry) {
           ai.startParry(pl);
         } else {
-          this.aiQiTargetHold = rand(0.56, 0.84);
+          this.aiQiTargetHold = (Math.random() < c.fullQiBias * 0.6 ? rand(1.28, 1.45) : rand(0.56, 0.86)) * ai.startupMult();
           ai.startHeavyPress(pl);
         }
       }
@@ -4182,19 +4383,98 @@ class WuxiaAI {
 }
 
 // ============================================================================
-// 11. MAIN GAME STATE & SIMULATION UPDATE
+// 11. MAIN GAME STATE, CAMERA CONTROLS & CHALLENGE MODES
 // ============================================================================
+const camState = {
+  targetLocked: true,      // Middle-click toggles target lock / free action cam
+  mouseLocked: false,      // Alt toggles Pointer Lock
+  pointerLocked: false,    // Synced with document.pointerLockElement
+  freeYaw: 0,              // Camera facing yaw in unlocked action-cam mode
+  freePitch: 0.28,         // Camera pitch angle (-0.18 .. 0.96)
+  zoomDist: 6.2,           // Scroll-wheel target distance (3.4 .. 11.8)
+  currentZoom: 6.2,        // Smoothly lerped camera distance
+  lockedEnemyIdx: 0,       // Active locked enemy index (for 1v3 三英战吕布)
+  sensitivity: 0.0026
+};
+
+const MODE_DESCS = {
+  dummy: '演武木桩：静止不动的木桩对手，适合自由演练连招、满蓄剑气与疾影虚刺。',
+  easy: '初入江湖：节奏温和的武侠切磋，熟悉三才克制与滑步闪避。',
+  normal: '江湖豪杰：全面攻防博弈，AI 会滑步闪避轻击、打断蓄力并拉扯走位。',
+  master: '绝世宗师：高压反应与心理博弈，AI 精通满蓄穿招威慑与疾影虚刺突袭。',
+  luBu3: '三英战吕布（1v3）：同时迎战三名协同围攻的武林高手！善用滚轮拉远视角与中键自由视角/Tab切锁。',
+  seaGod9: '海神九考（9连战）：一条命依次击败九重强敌！每击败一位敌人触发「引血」恢复 10% 最大生命并重蓄定力。',
+  oneHit: '片叶不沾身（一击必死）：己方仅有 1 点气血，挨任何一下即败！满蓄剑气需用滑步无伤规避。'
+};
+
+const LUBU_SQUAD = [
+  {
+    name: '断岳', title: '霸刀剑豪 · 三英之一', maxHp: 700, diff: 'normal', x: 0, z: 4.4,
+    palette: { cMain: [0.16, 0.16, 0.21], cMantle: [0.58, 0.12, 0.16], cTrim: [0.86, 0.62, 0.24], rim: [0.88, 0.36, 0.32], clothA: [0.85, 0.22, 0.24], clothB: [0.65, 0.15, 0.18] }
+  },
+  {
+    name: '惊澜', title: '游龙剑客 · 三英之二', maxHp: 660, diff: 'normal', x: -4.2, z: 3.1,
+    palette: { cMain: [0.14, 0.19, 0.29], cMantle: [0.16, 0.34, 0.64], cTrim: [0.90, 0.78, 0.34], rim: [0.42, 0.74, 1.0], clothA: [0.32, 0.66, 0.96], clothB: [0.18, 0.42, 0.78] }
+  },
+  {
+    name: '裂风', title: '镇山刀客 · 三英之三', maxHp: 680, diff: 'normal', x: 4.2, z: 3.1,
+    palette: { cMain: [0.18, 0.21, 0.18], cMantle: [0.22, 0.44, 0.30], cTrim: [0.86, 0.70, 0.32], rim: [0.45, 0.92, 0.62], clothA: [0.36, 0.80, 0.56], clothB: [0.22, 0.54, 0.38] }
+  }
+];
+
+const SEA_TRIALS = [
+  { trial: 1, name: '潮汐卫', title: '第一考 · 沧澜试剑', maxHp: 560, diff: 'easy', palette: { cMain: [0.15, 0.22, 0.28], cMantle: [0.16, 0.46, 0.56], cTrim: [0.78, 0.72, 0.42], rim: [0.42, 0.84, 0.94], clothA: [0.36, 0.78, 0.90], clothB: [0.20, 0.52, 0.68] } },
+  { trial: 2, name: '惊涛客', title: '第二考 · 怒涛裂岸', maxHp: 610, diff: 'easy', palette: { cMain: [0.14, 0.20, 0.29], cMantle: [0.14, 0.36, 0.62], cTrim: [0.84, 0.72, 0.36], rim: [0.38, 0.72, 1.0], clothA: [0.34, 0.68, 0.98], clothB: [0.18, 0.44, 0.74] } },
+  { trial: 3, name: '玄蛟使', title: '第三考 · 潜蛟出渊', maxHp: 660, diff: 'normal', palette: { cMain: [0.16, 0.22, 0.24], cMantle: [0.14, 0.50, 0.46], cTrim: [0.88, 0.74, 0.34], rim: [0.35, 0.94, 0.84], clothA: [0.34, 0.90, 0.80], clothB: [0.18, 0.60, 0.54] } },
+  { trial: 4, name: '断浪侯', title: '第四考 · 斩浪破礁', maxHp: 710, diff: 'normal', palette: { cMain: [0.18, 0.16, 0.26], cMantle: [0.36, 0.20, 0.58], cTrim: [0.88, 0.70, 0.34], rim: [0.68, 0.48, 1.0], clothA: [0.62, 0.42, 0.94], clothB: [0.40, 0.24, 0.68] } },
+  { trial: 5, name: '沧溟将', title: '第五考 · 沧溟镇海', maxHp: 760, diff: 'normal', palette: { cMain: [0.17, 0.17, 0.22], cMantle: [0.56, 0.18, 0.20], cTrim: [0.92, 0.74, 0.30], rim: [0.96, 0.46, 0.34], clothA: [0.88, 0.30, 0.28], clothB: [0.64, 0.18, 0.20] } },
+  { trial: 6, name: '瀚海尊', title: '第六考 · 瀚海无涯', maxHp: 810, diff: 'master', palette: { cMain: [0.13, 0.18, 0.28], cMantle: [0.12, 0.42, 0.74], cTrim: [0.96, 0.82, 0.36], rim: [0.46, 0.84, 1.0], clothA: [0.46, 0.86, 1.0], clothB: [0.22, 0.56, 0.88] } },
+  { trial: 7, name: '镇海王', title: '第七考 · 黄金三叉', maxHp: 860, diff: 'master', palette: { cMain: [0.20, 0.17, 0.14], cMantle: [0.66, 0.44, 0.14], cTrim: [1.0, 0.86, 0.42], rim: [1.0, 0.82, 0.38], clothA: [0.96, 0.78, 0.34], clothB: [0.74, 0.52, 0.18] } },
+  { trial: 8, name: '波塞影', title: '第八考 · 神威如狱', maxHp: 900, diff: 'grandmaster', palette: { cMain: [0.14, 0.14, 0.24], cMantle: [0.44, 0.12, 0.46], cTrim: [1.0, 0.82, 0.40], rim: [0.92, 0.45, 0.96], clothA: [0.88, 0.38, 0.92], clothB: [0.58, 0.20, 0.66] } },
+  { trial: 9, name: '海神像', title: '第九考 · 海神真意', maxHp: 960, diff: 'grandmaster', palette: { cMain: [0.86, 0.82, 0.68], cMantle: [0.14, 0.44, 0.78], cTrim: [1.0, 0.88, 0.38], rim: [0.65, 0.94, 1.0], clothA: [1.0, 0.86, 0.42], clothB: [0.42, 0.86, 1.0] } }
+];
+
 const player = new Fighter(true);
 const enemy = new Fighter(false);
+const enemy2 = new Fighter(false);
+const enemy3 = new Fighter(false);
 const aiBrain = new WuxiaAI();
+let enemies = [enemy];
+let aiBrains = [aiBrain];
+
+function getLivingEnemies() {
+  return enemies.filter(e => e.state !== ST.DEAD);
+}
+function getActiveTarget() {
+  if (net.active) return enemy;
+  const cur = enemies[camState.lockedEnemyIdx];
+  if (cur && cur.state !== ST.DEAD) return cur;
+  const alive = getLivingEnemies();
+  if (alive.length) {
+    alive.sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
+    camState.lockedEnemyIdx = enemies.indexOf(alive[0]);
+    return alive[0];
+  }
+  return enemies[0] || enemy;
+}
+function getAllFighters() {
+  return net.active ? [player, enemy] : [player, ...enemies];
+}
+function noteAllAIs(action) {
+  for (const b of aiBrains) b.notePlayerAction(action);
+}
 
 const matchStats = {
   time: 0, playerExecs: 0, aiExecs: 0,
-  parries: 0, wraps: 0, doubles: 0, totalDmg: 0
+  parries: 0, wraps: 0, doubles: 0, totalDmg: 0, kills: 0
 };
 
 const game = {
   mode: 'title', // 'title', 'playing', 'paused', 'ended'
+  soloMode: 'normal', // 'dummy' | 'easy' | 'normal' | 'master' | 'luBu3' | 'seaGod9' | 'oneHit'
+  seaTrial: 1,
+  seaTrialPending: 0,
+  squadRoleTimer: 0,
   time: 0,
   hitStop: 0,
   timeScale: 1.0,
@@ -4210,17 +4490,58 @@ const game = {
   viewMat: m4Create(),
   projMat: m4Create(),
   viewProjMat: m4Create(),
+
+  applyEnemySpec(f, spec, brain) {
+    f.reset();
+    f.name = spec.name;
+    f.title = spec.title;
+    f.maxHp = spec.maxHp;
+    f.hp = spec.maxHp;
+    f.displayHp = spec.maxHp;
+    f.palette = spec.palette || null;
+    if (typeof spec.x === 'number') f.x = spec.x;
+    if (typeof spec.z === 'number') f.z = spec.z;
+    f.faceTarget(player, 1.0, true);
+    f.clothA.reset(f.x, 1.4, f.z);
+    f.clothB.reset(f.x, 1.4, f.z);
+    brain.difficulty = spec.diff;
+    brain.reset();
+  },
+
+  updateSquadRoles(dt) {
+    if (enemies.length <= 1) return;
+    this.squadRoleTimer -= dt;
+    if (this.squadRoleTimer > 0) return;
+    this.squadRoleTimer = 1.45;
+    const alive = getLivingEnemies();
+    if (!alive.length) return;
+    // Closest enemy to player engages directly; others flank left/right!
+    const sorted = [...alive].sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z));
+    sorted[0].squadRole = 'ENGAGE';
+    if (sorted[1]) sorted[1].squadRole = 'FLANK_L';
+    if (sorted[2]) sorted[2].squadRole = 'FLANK_R';
+  },
+
   startMatch() {
     sfx.init();
     this.mode = 'playing';
+    this.soloMode = aiBrain.difficulty;
+    this.seaTrial = 1;
+    this.seaTrialPending = 0;
+    this.squadRoleTimer = 0;
     this.hitStop = 0;
     this.timeScale = 1.0;
     this.camShake = 0;
     this.camExecTimer = 0;
     this.letterbox = 0;
+    camState.targetLocked = true;
+    camState.lockedEnemyIdx = 0;
+    setMouseLock(false);
+
     player.reset();
-    enemy.reset();
-    aiBrain.reset();
+    player.name = '流云';
+    player.title = '青衫剑客 · 玩家';
+
     swordQis.length = 0;
     shockwaves.length = 0;
     afterimages.length = 0;
@@ -4228,28 +4549,170 @@ const game = {
     floatingTexts.length = 0;
     calligraphyBanners.length = 0;
     dynLights.length = 0;
-    Object.assign(matchStats, { time: 0, playerExecs: 0, aiExecs: 0, parries: 0, wraps: 0, doubles: 0, totalDmg: 0 });
+    clashFlares.length = 0;
+    Object.assign(matchStats, { time: 0, playerExecs: 0, aiExecs: 0, parries: 0, wraps: 0, doubles: 0, totalDmg: 0, kills: 0 });
+
+    if (this.soloMode === 'luBu3') {
+      player.x = 0; player.z = -3.8;
+      enemies = [enemy, enemy2, enemy3];
+      aiBrains = [new WuxiaAI(), new WuxiaAI(), new WuxiaAI()];
+      LUBU_SQUAD.forEach((spec, i) => {
+        this.applyEnemySpec(enemies[i], spec, aiBrains[i]);
+        enemies[i].squadIdx = i;
+        enemies[i].squadRole = i === 0 ? 'ENGAGE' : (i === 1 ? 'FLANK_L' : 'FLANK_R');
+      });
+      player.faceTarget(enemies[0], 1.0, true);
+      camState.zoomDist = 7.8;
+      camState.currentZoom = 7.8;
+    } else if (this.soloMode === 'seaGod9') {
+      enemies = [enemy];
+      aiBrains = [new WuxiaAI()];
+      this.applyEnemySpec(enemy, { ...SEA_TRIALS[0], x: 0.35, z: 3.4 }, aiBrains[0]);
+      camState.zoomDist = 6.2;
+      camState.currentZoom = 6.2;
+    } else if (this.soloMode === 'oneHit') {
+      player.maxHp = 1;
+      player.hp = 1;
+      player.displayHp = 1;
+      player.title = '片叶不沾身 · 一血无伤';
+      enemies = [enemy];
+      aiBrains = [new WuxiaAI()];
+      this.applyEnemySpec(enemy, { name: '断岳', title: '无影绝剑 · 一击必杀', maxHp: 980, diff: 'master', x: 0.35, z: 3.4 }, aiBrains[0]);
+      camState.zoomDist = 6.2;
+      camState.currentZoom = 6.2;
+    } else {
+      enemies = [enemy];
+      aiBrains = [aiBrain];
+      enemy.reset();
+      enemy.name = '断岳';
+      enemy.title = this.soloMode === 'dummy' ? '练功木桩 · 不动' : '玄衣剑豪 · AI';
+      aiBrain.reset();
+      camState.zoomDist = 6.2;
+      camState.currentZoom = 6.2;
+    }
+
+    camState.freeYaw = player.yaw;
     document.getElementById('startOverlay').classList.add('hidden');
     document.getElementById('pauseOverlay').classList.add('hidden');
     document.getElementById('resultOverlay').classList.add('hidden');
     document.getElementById('hud').classList.add('visible');
     document.getElementById('utilBar').style.display = 'flex';
-    const isDummy = aiBrain.difficulty === 'dummy';
-    const eTitle = document.getElementById('eTitleText');
-    if (eTitle) eTitle.textContent = isDummy ? '练功木桩 · 不动' : '玄衣剑豪 · AI';
+    net.applyHudRoleLabels();
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();
     }
-    addCalligraphy(
-      isDummy ? '演武木桩！' : '拔剑对弈！',
-      isDummy ? '木桩静止不动 · 自由演练出招与滑步' : '以招破招 · 破定绝杀',
-      '#ffe498', false
-    );
+
+    if (this.soloMode === 'luBu3') {
+      addCalligraphy('三英战吕布！', '以一敌三 · 滚轮拉远视角 · 中键切换自由视角', '#ff9d5c', true);
+    } else if (this.soloMode === 'seaGod9') {
+      addCalligraphy('海神九考 · 第一考', '一条命连战九将 · 斩敌触发「引血」回复10%生命', '#78ecff', true);
+    } else if (this.soloMode === 'oneHit') {
+      addCalligraphy('片叶不沾身！', '一血无伤试炼 · 挨一下即败 · 善用滑步躲满蓄剑气', '#ff7b7b', true);
+    } else if (this.soloMode === 'dummy') {
+      addCalligraphy('演武木桩！', '木桩静止不动 · 自由演练出招与滑步', '#ffe498', false);
+    } else {
+      addCalligraphy('拔剑对弈！', '以招破招 · 破定绝杀', '#ffe498', false);
+    }
+    sfx.playParryClang(false);
+    updateCamModeHUD();
+  },
+
+  onEnemyDefeated(deadEnemy) {
+    matchStats.kills++;
+    if (this.soloMode === 'luBu3') {
+      const alive = getLivingEnemies();
+      if (alive.length > 0) {
+        addShockwave(deadEnemy.x, 1.1, deadEnemy.z, [1.0, 0.72, 0.32], 0.3, 5.2, 0.45, 0, 0, true);
+        addCalligraphy(`斩落${deadEnemy.name}！`, `三英尚余 ${alive.length} 人 · 乘胜追击！`, '#ffe08a', false);
+        camState.lockedEnemyIdx = enemies.indexOf(alive[0]);
+        return;
+      }
+      this.endMatch('win');
+      return;
+    }
+
+    if (this.soloMode === 'seaGod9') {
+      if (this.seaTrial < SEA_TRIALS.length) {
+        // Trigger 「引血」: Restore 10% max HP + refill stance!
+        const healAmt = Math.round(player.maxHp * 0.10);
+        player.hp = Math.min(player.maxHp, player.hp + healAmt);
+        player.stanceBroken = false;
+        player.brokenTimer = 0;
+        player.stance = COMBAT.MAX_STANCE;
+        player.grantDashCharge();
+        sfx.playQiReady();
+        addShockwave(player.x, 1.1, player.z, [1.0, 0.28, 0.36], 0.25, 4.8, 0.45, 0, 0, true);
+        addShockwave(player.x, 1.15, player.z, [0.42, 1.0, 0.88], 0.2, 3.6, 0.38, PI * 0.5, player.yaw, false);
+        addDynLight(player.x, 1.35, player.z, [1.0, 0.35, 0.42], 9.0, 0.45);
+        spawnParticles({
+          x: deadEnemy.x, y: 1.2, z: deadEnemy.z, count: 38,
+          color: [1.0, 0.30, 0.38], minSpd: 1.5, maxSpd: 5, gravity: 0, drag: 0.94,
+          minSize: 0.16, maxSize: 0.32, minLife: 0.45, maxLife: 0.72, type: 0,
+          attract: { x: player.x, y: 1.25, z: player.z, str: 22 }
+        });
+        addFloatingText(player.x, 2.45, player.z, `引血 +${healAmt} 生命!`, '#ff7d92', 1.32);
+        addCalligraphy(
+          `第 ${this.seaTrial} 考通过 · 引血！`,
+          `汲血回魂恢复 10% 气血 (+${healAmt}) · 第 ${this.seaTrial + 1} 考即将降临`,
+          '#ff8fa3', true
+        );
+        this.seaTrialPending = 1.65;
+        return;
+      }
+      this.endMatch('win');
+      return;
+    }
+
+    this.endMatch('win');
+  },
+
+  spawnNextSeaTrial() {
+    this.seaTrial++;
+    const spec = SEA_TRIALS[this.seaTrial - 1];
+    if (!spec) { this.endMatch('win'); return; }
+    // Spawn next challenger 6.2m in front of player (clamped safely inside arena)
+    const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+    let sx = player.x + fx * 6.0, sz = player.z + fz * 6.0;
+    const sr = Math.hypot(sx, sz);
+    if (sr > ARENA_RADIUS - 2.0) { sx = -player.x * 0.55; sz = -player.z * 0.55; }
+    this.applyEnemySpec(enemy, { ...spec, x: sx, z: sz }, aiBrains[0]);
+    swordQis.length = 0;
+    addShockwave(enemy.x, 1.0, enemy.z, [0.45, 0.92, 1.0], 0.3, 5.4, 0.48, 0, 0, true);
+    addDynLight(enemy.x, 1.4, enemy.z, [0.45, 0.92, 1.0], 9.0, 0.48);
+    spawnParticles({ x: enemy.x, y: 1.2, z: enemy.z, count: 36, color: [0.55, 0.94, 1.0], minSpd: 3, maxSpd: 10, type: 0 });
+    addCalligraphy(`海神九考 · 第 ${this.seaTrial} 考`, `${spec.name}（${spec.title}）`, '#82eeff', false);
     sfx.playParryClang(false);
   },
+
+  returnToMainMenu() {
+    setMouseLock(false);
+    sfx.stopChargeHum();
+    this.seaTrialPending = 0;
+    this.mode = 'title';
+    this.hitStop = 0;
+    this.timeScale = 1.0;
+    this.camExecTimer = 0;
+    document.getElementById('pauseOverlay').classList.add('hidden');
+    document.getElementById('resultOverlay').classList.add('hidden');
+    document.getElementById('hud').classList.remove('visible');
+    document.getElementById('utilBar').style.display = 'none';
+    document.getElementById('startOverlay').classList.remove('hidden');
+    // Show Solo tab directly so player can immediately pick another difficulty / challenge mode!
+    document.getElementById('tabSolo').classList.add('active');
+    document.getElementById('tabLan').classList.remove('active');
+    document.getElementById('panelSolo').style.display = '';
+    document.getElementById('panelLan').style.display = 'none';
+    enemies = [enemy];
+    aiBrains = [aiBrain];
+    player.reset();
+    enemy.reset();
+    swordQis.length = 0;
+  },
+
   togglePause() {
     if (this.mode === 'playing') {
       this.mode = 'paused';
+      setMouseLock(false);
       sfx.stopChargeHum();
       document.getElementById('pauseOverlay').classList.remove('hidden');
     } else if (this.mode === 'paused') {
@@ -4257,21 +4720,27 @@ const game = {
       document.getElementById('pauseOverlay').classList.add('hidden');
     }
   },
+
   endMatch(outcome) {
     if (this.mode === 'ended') return;
     this.mode = 'ended';
+    this.seaTrialPending = 0;
+    setMouseLock(false);
     sfx.stopChargeHum();
     this.timeScale = 0.35;
     this.timeScaleRestore = 1.4;
-    addCalligraphy(outcome === 'win' ? '胜 负 已 分' : '饮 恨 败 北', outcome === 'win' ? '剑意通玄 · 斩破断岳' : '技差一筹 · 卷土重来', outcome === 'win' ? '#ffe38d' : '#ff6b5c', true);
+
+    const winTitle = this.soloMode === 'luBu3' ? '三 英 伏 诛' : (this.soloMode === 'seaGod9' ? '海 神 登 顶' : (this.soloMode === 'oneHit' ? '片 叶 不 沾' : '胜 负 已 分'));
+    const winSub = this.soloMode === 'luBu3' ? '以一敌三 · 独步天下！' : (this.soloMode === 'seaGod9' ? '九考圆满 · 剑压沧溟！' : (this.soloMode === 'oneHit' ? '无伤破敌 · 绝代剑仙！' : '剑意通玄 · 斩破断岳'));
+    const loseSub = this.soloMode === 'seaGod9' ? `止步于海神九考第 ${this.seaTrial} 考 · 重整旗鼓再战` : (this.soloMode === 'oneHit' ? '一剑失慎 · 片叶沾身' : '技差一筹 · 卷土重来');
+    addCalligraphy(outcome === 'win' ? winTitle : '饮 恨 败 北', outcome === 'win' ? winSub : loseSub, outcome === 'win' ? '#ffe38d' : '#ff6b5c', true);
+
     setTimeout(() => {
       if (this.mode !== 'ended') return;
       const stamp = document.getElementById('resultStamp');
       stamp.textContent = outcome === 'win' ? '胜' : '败';
       stamp.className = 'result-stamp ' + outcome;
-      document.getElementById('resultSub').textContent = outcome === 'win'
-        ? '青衫剑意凌霄汉 · 问道台前克断岳'
-        : '断岳刀风犹未歇 · 蓄势再来破重围';
+      document.getElementById('resultSub').textContent = outcome === 'win' ? winSub : loseSub;
       const mins = Math.floor(matchStats.time / 60);
       const secs = Math.floor(matchStats.time % 60);
       document.getElementById('stTime').textContent = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
@@ -4280,6 +4749,8 @@ const game = {
       document.getElementById('stWrap').textContent = matchStats.wraps;
       document.getElementById('stDouble').textContent = matchStats.doubles;
       document.getElementById('stDmg').textContent = Math.round(matchStats.totalDmg);
+      document.getElementById('btnRematch').textContent = '返回主界面 (重选难度)';
+      document.getElementById('btnBackTitle').style.display = 'none';
       document.getElementById('resultOverlay').classList.remove('hidden');
     }, 1500);
   }
@@ -4304,7 +4775,7 @@ function updateFighter(f, opp, dt) {
   if (f.parryBuffer > 0) {
     f.parryBuffer = Math.max(0, f.parryBuffer - dt);
     if (f.startParry(opp)) {
-      if (f.isPlayer) aiBrain.notePlayerAction('parry');
+      if (f.isPlayer) noteAllAIs('parry');
     }
   }
   f.displayHp = lerp(f.displayHp, f.hp, Math.min(1, dt * 5.5));
@@ -4324,6 +4795,7 @@ function updateFighter(f, opp, dt) {
   }
 
   // Movement & State Behaviors
+  const isFreePlayer = (!net.active && f.isPlayer && !camState.targetLocked);
   const dx = opp.x - f.x, dz = opp.z - f.z;
   const dist = Math.hypot(dx, dz) || 0.001;
   const toX = dx / dist, toZ = dz / dist;
@@ -4331,18 +4803,29 @@ function updateFighter(f, opp, dt) {
 
   switch (f.state) {
     case ST.IDLE: {
-      if (f.isPlayer || aiBrain.difficulty !== 'dummy') {
-        f.faceTarget(opp, Math.min(1, dt * 12));
-      }
       const spd = f.stanceBroken ? 4.3 : 5.3;
-      const tvx = (toX * f.moveInput.f + rightX * f.moveInput.r) * spd;
-      const tvz = (toZ * f.moveInput.f + rightZ * f.moveInput.r) * spd;
+      let tvx, tvz;
+      if (isFreePlayer) {
+        const cfx = Math.sin(camState.freeYaw), cfz = Math.cos(camState.freeYaw);
+        const crx = -cfz, crz = cfx;
+        tvx = (cfx * f.moveInput.f + crx * f.moveInput.r) * spd;
+        tvz = (cfz * f.moveInput.f + crz * f.moveInput.r) * spd;
+        if (Math.hypot(tvx, tvz) > 0.35) {
+          f.yaw = lerpAngle(f.yaw, Math.atan2(tvx, tvz), Math.min(1, dt * 13));
+        }
+      } else {
+        if (f.isPlayer || game.soloMode !== 'dummy') {
+          f.faceTarget(opp, Math.min(1, dt * 12));
+        }
+        tvx = (toX * f.moveInput.f + rightX * f.moveInput.r) * spd;
+        tvz = (toZ * f.moveInput.f + rightZ * f.moveInput.r) * spd;
+      }
       f.vx = lerp(f.vx, tvx, Math.min(1, dt * 12));
       f.vz = lerp(f.vz, tvz, Math.min(1, dt * 12));
       break;
     }
     case ST.DASH: {
-      f.faceTarget(opp, Math.min(1, dt * 10));
+      if (!isFreePlayer) f.faceTarget(opp, Math.min(1, dt * 10));
       f.vx *= Math.pow(0.08, dt);
       f.vz *= Math.pow(0.08, dt);
       if (f.stateT >= f.stateDur) f.setState(ST.IDLE);
@@ -4350,10 +4833,12 @@ function updateFighter(f, opp, dt) {
     }
     case ST.FEINT: {
       f.faceTarget(opp, Math.min(1, dt * (f.isDashFeint ? 14 : 10)));
-      if (f.stateT < f.moveLungeT && dist > (f.isDashFeint ? 1.55 : 1.75)) {
-        const lunge = f.isDashFeint
-          ? Math.min(24.0, (dist - 1.48) * 11.0)
-          : Math.min(9.5, (dist - 1.65) * 6.0);
+      const stopDist = f.isDashFeint ? 1.55 : 1.75;
+      const shouldLunge = f.stateT < f.moveLungeT && (isFreePlayer || dist > stopDist);
+      if (shouldLunge) {
+        const lunge = isFreePlayer
+          ? (f.isDashFeint ? 21.0 : 8.2)
+          : (f.isDashFeint ? Math.min(24.0, (dist - 1.48) * 11.0) : Math.min(9.5, (dist - 1.65) * 6.0));
         f.vx = Math.sin(f.yaw) * lunge;
         f.vz = Math.cos(f.yaw) * lunge;
         if (f.isDashFeint && Math.random() < 0.55) {
@@ -4573,56 +5058,55 @@ function updateFighter(f, opp, dt) {
     case ST.EXEC_ATK: {
       f.vx = f.vz = 0;
       const o = f.execOrigin;
+      const vic = f.combatTarget || opp;
       if (f.stateT >= 0.36 && !f.execBeats[0]) {
         f.execBeats[0] = true;
-        // Flash-through behind opponent!
         spawnAfterimage(f, f.x, 0, f.z, f.yaw, [1.0, 0.35, 0.22], 0.55);
-        f.x = opp.x + o.nx * 1.95;
-        f.z = opp.z + o.nz * 1.95;
-        f.faceTarget(opp, 1.0);
+        f.x = vic.x + o.nx * 1.95;
+        f.z = vic.z + o.nz * 1.95;
+        f.faceTarget(vic, 1.0, true);
         sfx.playExecutionBeat(1);
         game.hitStop = 0.08; game.camShake = 0.45;
-        addSlashRift(opp.x, 1.25, opp.z, f.yaw, 0.15, [1.0, 0.35, 0.22], 5.6, 0.65);
-        addShockwave(opp.x, 1.2, opp.z, [1.0, 0.42, 0.22], 0.2, 4.5, 0.38, PI * 0.5, f.yaw, true);
-        addDynLight(opp.x, 1.4, opp.z, [1.0, 0.3, 0.2], 10.0, 0.35);
-        spawnParticles({ x: opp.x, y: 1.25, z: opp.z, count: 42, color: [1.0, 0.45, 0.24], minSpd: 4, maxSpd: 14, type: 1 });
-        opp.takeDamage(COMBAT.DMG_EXECUTION[0], f, '破击·一闪', '#ff926b', 1.25);
+        addSlashRift(vic.x, 1.25, vic.z, f.yaw, 0.15, [1.0, 0.35, 0.22], 5.6, 0.65);
+        addShockwave(vic.x, 1.2, vic.z, [1.0, 0.42, 0.22], 0.2, 4.5, 0.38, PI * 0.5, f.yaw, true);
+        addDynLight(vic.x, 1.4, vic.z, [1.0, 0.3, 0.2], 10.0, 0.35);
+        spawnParticles({ x: vic.x, y: 1.25, z: vic.z, count: 42, color: [1.0, 0.45, 0.24], minSpd: 4, maxSpd: 14, type: 1 });
+        vic.takeDamage(COMBAT.DMG_EXECUTION[0], f, '破击·一闪', '#ff926b', 1.25);
       }
       if (f.stateT >= 0.80 && !f.execBeats[1]) {
         f.execBeats[1] = true;
         sfx.playExecutionBeat(2);
         game.hitStop = 0.08; game.camShake = 0.5;
-        addSlashRift(opp.x, 1.35, opp.z, f.yaw, -0.68, [1.0, 0.82, 0.42], 5.4, 0.62);
-        addShockwave(opp.x, 1.2, opp.z, [1.0, 0.85, 0.4], 0.2, 4.8, 0.4, 0, 0, true);
-        addDynLight(opp.x, 1.4, opp.z, [1.0, 0.78, 0.35], 10.0, 0.35);
-        spawnParticles({ x: opp.x, y: 1.3, z: opp.z, count: 44, color: [1.0, 0.84, 0.42], minSpd: 5, maxSpd: 14, type: 1 });
-        opp.takeDamage(COMBAT.DMG_EXECUTION[1], f, '破击·裂空', '#ffd26b', 1.32);
+        addSlashRift(vic.x, 1.35, vic.z, f.yaw, -0.68, [1.0, 0.82, 0.42], 5.4, 0.62);
+        addShockwave(vic.x, 1.2, vic.z, [1.0, 0.85, 0.4], 0.2, 4.8, 0.4, 0, 0, true);
+        addDynLight(vic.x, 1.4, vic.z, [1.0, 0.78, 0.35], 10.0, 0.35);
+        spawnParticles({ x: vic.x, y: 1.3, z: vic.z, count: 44, color: [1.0, 0.84, 0.42], minSpd: 5, maxSpd: 14, type: 1 });
+        vic.takeDamage(COMBAT.DMG_EXECUTION[1], f, '破击·裂空', '#ffd26b', 1.32);
       }
       if (f.stateT >= 1.24 && !f.execBeats[2]) {
         f.execBeats[2] = true;
         sfx.playExecutionBeat(3);
         game.hitStop = 0.14; game.camShake = 0.78;
         game.timeScale = 0.38; game.timeScaleRestore = 0.32;
-        addSlashRift(opp.x, 1.15, opp.z, f.yaw, 1.57, [1.0, 0.24, 0.18], 6.4, 0.75);
-        addShockwave(opp.x, 0.25, opp.z, [1.0, 0.32, 0.2], 0.3, 7.6, 0.58, 0, 0, true);
-        addShockwave(opp.x, 1.2, opp.z, [1.0, 0.92, 0.6], 0.25, 5.8, 0.46, PI * 0.5, f.yaw, true);
-        addDynLight(opp.x, 1.5, opp.z, [1.0, 0.38, 0.2], 13.0, 0.55);
-        spawnParticles({ x: opp.x, y: 1.2, z: opp.z, count: 72, color: [1.0, 0.42, 0.22], minSpd: 5, maxSpd: 17, type: 1 });
-        spawnParticles({ x: opp.x, y: 0.9, z: opp.z, count: 26, color: [0.08, 0.06, 0.1], minSpd: 2, maxSpd: 7, minSize: 0.5, maxSize: 1.0, type: 2, gravity: 0.4 });
-        const finalDmg = f.execLethal ? Math.max(COMBAT.DMG_EXECUTION[2], opp.hp) : COMBAT.DMG_EXECUTION[2];
-        opp.takeDamage(finalDmg, f, f.execLethal ? '绝杀破击!!' : '破击终结!', '#ff624c', 1.55);
+        addSlashRift(vic.x, 1.15, vic.z, f.yaw, 1.57, [1.0, 0.24, 0.18], 6.4, 0.75);
+        addShockwave(vic.x, 0.25, vic.z, [1.0, 0.32, 0.2], 0.3, 7.6, 0.58, 0, 0, true);
+        addShockwave(vic.x, 1.2, vic.z, [1.0, 0.92, 0.6], 0.25, 5.8, 0.46, PI * 0.5, f.yaw, true);
+        addDynLight(vic.x, 1.5, vic.z, [1.0, 0.38, 0.2], 13.0, 0.55);
+        spawnParticles({ x: vic.x, y: 1.2, z: vic.z, count: 72, color: [1.0, 0.42, 0.22], minSpd: 5, maxSpd: 17, type: 1 });
+        spawnParticles({ x: vic.x, y: 0.9, z: vic.z, count: 26, color: [0.08, 0.06, 0.1], minSpd: 2, maxSpd: 7, minSize: 0.5, maxSize: 1.0, type: 2, gravity: 0.4 });
+        const finalDmg = f.execLethal ? Math.max(COMBAT.DMG_EXECUTION[2], vic.hp) : COMBAT.DMG_EXECUTION[2];
+        vic.takeDamage(finalDmg, f, f.execLethal ? '绝杀破击!!' : '破击终结!', '#ff624c', 1.55);
       }
       if (f.stateT >= f.stateDur) {
         f.setState(ST.IDLE);
-        if (opp.state !== ST.DEAD) {
-          // Restore opponent's stance to full 5/5 for the next round!
-          opp.stanceBroken = false;
-          opp.brokenTimer = 0;
-          opp.stance = COMBAT.MAX_STANCE;
-          opp.vx = -Math.sin(f.yaw) * 7.5;
-          opp.vz = -Math.cos(f.yaw) * 7.5;
-          opp.setState(ST.HITSTUN, 0.42);
-          addFloatingText(opp.x, 2.4, opp.z, '调息复定 · 5/5', '#ffe59c', 1.05);
+        if (vic.state !== ST.DEAD) {
+          vic.stanceBroken = false;
+          vic.brokenTimer = 0;
+          vic.stance = COMBAT.MAX_STANCE;
+          vic.vx = -Math.sin(f.yaw) * 7.5;
+          vic.vz = -Math.cos(f.yaw) * 7.5;
+          vic.setState(ST.HITSTUN, 0.42);
+          addFloatingText(vic.x, 2.4, vic.z, '调息复定 · 5/5', '#ffe59c', 1.05);
         }
       }
       break;
@@ -4702,24 +5186,27 @@ function updateSwordQis(dt) {
       });
     }
 
-    if (!q.deflected && q.target.state !== ST.DEAD && q.target.state !== ST.EXEC_VICTIM) {
-      const dist = Math.hypot(q.target.x - q.x, q.target.z - q.z);
-      if (dist < q.hitRadius) {
-        if (q.target.invuln > 0) {
-          if (q.target.state === ST.DASH && !q.dodgedFlag) {
+    if (!q.deflected) {
+      const tList = q.targets || [q.target];
+      for (const cand of tList) {
+        if (!cand || cand.state === ST.DEAD || cand.state === ST.EXEC_VICTIM) continue;
+        const dist = Math.hypot(cand.x - q.x, cand.z - q.z);
+        if (dist >= q.hitRadius) continue;
+
+        if (cand.invuln > 0) {
+          if (cand.state === ST.DASH && !q.dodgedFlag) {
             q.dodgedFlag = true;
             sfx.playWhoosh(1420, 0.16, 0.24);
-            addFloatingText(q.target.x, 2.25, q.target.z, '滑步闪避!', '#9cf8ff', 1.05);
-            spawnParticles({ x: q.target.x, y: 1.2, z: q.target.z, count: 14, color: [0.68, 0.98, 1.0], minSpd: 2, maxSpd: 6, type: 0 });
+            addFloatingText(cand.x, 2.25, cand.z, '滑步闪避!', '#9cf8ff', 1.05);
+            spawnParticles({ x: cand.x, y: 1.2, z: cand.z, count: 14, color: [0.68, 0.98, 1.0], minSpd: 2, maxSpd: 6, type: 0 });
           }
           continue;
         }
-        const def = q.target, atk = q.owner;
-        // 1. 剑气被招架格挡 -> 满蓄剑气穿透75%伤害(57~60 > 反击52/突刺56)，格挡者仍触发突刺! 发射者 -1 定力!
+        const def = cand, atk = q.owner;
+        // 1. 剑气被招架格挡 -> 满蓄剑气穿透75%伤害(60 > 反击52/突刺56)，格挡者仍触发突刺! 发射者 -1 定力!
         if (def.isParrying()) {
           q.deflected = true;
           q.life = 0.22;
-          // Deflect sharply off to the side
           const spd = Math.hypot(q.vx, q.vz);
           const ang = Math.atan2(q.vx, q.vz) + (Math.random() < 0.5 ? 1.15 : -1.15);
           q.vx = Math.sin(ang) * spd * 1.1;
@@ -4750,8 +5237,9 @@ function updateSwordQis(dt) {
 
           const broke = atk.loseStance(1, '剑气被格挡');
           if (!broke && atk.state !== ST.DEAD) atk.setState(ST.STAGGER, 0.92);
+          def.combatTarget = atk;
           if (def.state !== ST.DEAD) def.setState(ST.THRUST_READY, 1.05);
-          continue;
+          break;
         }
 
         // 2. 剑气命中虚招 -> 蓄力递增双倍伤害 + -1 定力!
@@ -4779,6 +5267,7 @@ function updateSwordQis(dt) {
           if (def.state === ST.IDLE) def.setState(ST.HITSTUN, 0.36 + q.chargeRatio * 0.12);
         }
         q.life = 0;
+        break;
       }
     }
 
@@ -4857,6 +5346,9 @@ function updateEffects(dt) {
 function updateCamera(dt) {
   let targetPos, targetLook, targetFov = 50;
 
+  camState.currentZoom = lerp(camState.currentZoom, camState.zoomDist, Math.min(1, dt * 10));
+  const zoomScale = camState.currentZoom / 6.2;
+
   if (game.mode === 'title') {
     const a = game.time * 0.18;
     targetPos = [Math.sin(a) * 10.5, 3.6 + Math.sin(a * 0.7) * 0.4, Math.cos(a) * 10.5];
@@ -4871,6 +5363,33 @@ function updateCamera(dt) {
     targetPos = [e.x + Math.sin(baseAng) * dist, 1.85 + Math.sin(t * PI) * 0.85, e.z + Math.cos(baseAng) * dist];
     targetLook = [e.x, 1.22, e.z];
     targetFov = 42;
+  } else if (!camState.targetLocked) {
+    // Free 360-degree Action-Game Orbit Camera (Middle-click unlocked!)
+    const me = getMe();
+    const fy = camState.freeYaw;
+    const fp = camState.freePitch;
+    const cfx = Math.sin(fy), cfz = Math.cos(fy);
+    const crx = -cfz, crz = cfx;
+    const horiz = Math.cos(fp) * camState.currentZoom;
+    const camY = Math.max(0.58, me.y + 1.55 + Math.sin(fp) * camState.currentZoom);
+    const sideOff = 0.55 * zoomScale;
+
+    targetPos = [
+      me.x - cfx * horiz + crx * sideOff,
+      camY,
+      me.z - cfz * horiz + crz * sideOff
+    ];
+    const cr = Math.hypot(targetPos[0], targetPos[2]);
+    if (cr > 21.0) { targetPos[0] *= 21.0 / cr; targetPos[2] *= 21.0 / cr; }
+
+    targetLook = [
+      me.x + cfx * 4.2,
+      Math.max(0.45, me.y + 1.45 - Math.sin(fp) * 1.45),
+      me.z + cfz * 4.2
+    ];
+    if (me.state === ST.HEAVY_CHARGE) targetFov = 46;
+    else if (me.state === ST.THRUST || me.state === ST.FEINT_WRAP || (me.state === ST.FEINT && me.isDashFeint)) targetFov = 58;
+    else targetFov = 52;
   } else {
     const me = getMe(), op = getOpp();
     const dx = op.x - me.x, dz = op.z - me.z;
@@ -4878,9 +5397,9 @@ function updateCamera(dt) {
     const fx = dx / dist, fz = dz / dist;
     const rx = -fz, rz = fx; // Camera right when looking me -> opp
 
-    const backDist = clamp(5.1 + dist * 0.34, 5.4, 8.2);
-    const sideOff = clamp(1.85 + dist * 0.08, 1.8, 2.5);
-    const height = clamp(2.85 + dist * 0.12, 2.9, 4.1);
+    const backDist = clamp((5.1 + dist * 0.34) * zoomScale, 3.1, 13.5);
+    const sideOff = clamp((1.85 + dist * 0.08) * Math.min(1.35, zoomScale), 1.15, 3.1);
+    const height = clamp((2.85 + dist * 0.12) * Math.pow(zoomScale, 0.72), 1.9, 6.4);
 
     targetPos = [
       me.x - fx * backDist + rx * sideOff,
@@ -4889,7 +5408,7 @@ function updateCamera(dt) {
     ];
     // Keep camera smoothly inside scenic hills
     const cr = Math.hypot(targetPos[0], targetPos[2]);
-    if (cr > 17.5) { targetPos[0] *= 17.5 / cr; targetPos[2] *= 17.5 / cr; }
+    if (cr > 21.0) { targetPos[0] *= 21.0 / cr; targetPos[2] *= 21.0 / cr; }
 
     targetLook = [
       lerp(me.x, op.x, 0.52),
@@ -4902,7 +5421,9 @@ function updateCamera(dt) {
     else targetFov = 50;
   }
 
-  const sm = Math.min(1, dt * 7.5);
+  const sm = !camState.targetLocked && game.mode === 'playing' && game.camExecTimer <= 0
+    ? Math.min(1, dt * 16.5) // Ultra-responsive action-cam follow when flicking mouse!
+    : Math.min(1, dt * 7.5);
   for (let i = 0; i < 3; i++) {
     game.camPos[i] = lerp(game.camPos[i], targetPos[i], sm);
     game.camTarget[i] = lerp(game.camTarget[i], targetLook[i], sm);
@@ -5005,16 +5526,17 @@ function drawFighterModel(f, ghostColor = null, ghostAlpha = 1.0, recordBlade = 
   const isP = f.isPlayer;
   const flash = ghostColor ? 0 : (f.flashTimer > 0 ? clamp(f.flashTimer / 0.14, 0, 1) * 0.72 : 0);
 
-  // Palette: Player = Celadon/Azure White Scholar-Swordsman; AI = Obsidian/Crimson Bamboo-Hat Master
-  const cMain = isP ? [0.80, 0.88, 0.90] : [0.16, 0.16, 0.21];
-  const cMantle = isP ? [0.14, 0.44, 0.54] : [0.58, 0.12, 0.16];
-  const cTrim = isP ? [0.82, 0.68, 0.34] : [0.86, 0.62, 0.24];
+  // Palette: Player = Celadon/Azure White; AI = Obsidian/Crimson or custom boss palette!
+  const pal = f.palette;
+  const cMain = pal ? pal.cMain : (isP ? [0.80, 0.88, 0.90] : [0.16, 0.16, 0.21]);
+  const cMantle = pal ? pal.cMantle : (isP ? [0.14, 0.44, 0.54] : [0.58, 0.12, 0.16]);
+  const cTrim = pal ? pal.cTrim : (isP ? [0.82, 0.68, 0.34] : [0.86, 0.62, 0.24]);
   const cDark = [0.10, 0.12, 0.17];
   const cSkin = [0.88, 0.74, 0.64];
   const cHair = [0.07, 0.08, 0.11];
 
   // Dynamic Rim Glow (Super Armor Gold / Broken Stance Crimson / Moonlight)
-  let rimColor = isP ? [0.42, 0.82, 0.88] : [0.85, 0.38, 0.34];
+  let rimColor = pal ? pal.rim : (isP ? [0.42, 0.82, 0.88] : [0.85, 0.38, 0.34]);
   let rimPow = 2.4;
   if (!ghostColor && f.state === ST.DASH && f.invuln > 0) {
     rimColor = [0.76, 0.98, 1.0];
@@ -5388,7 +5910,8 @@ function renderScene3D() {
     li++;
   }
   // Priority 3: Charging / Broken Aura lights
-  for (const f of [player, enemy]) {
+  const allFighters = getAllFighters();
+  for (const f of allFighters) {
     if (li >= 6) break;
     if (f.state === ST.HEAVY_CHARGE || f.state === ST.HEAVY_SLASH) {
       lightPosArr[li*4]=f.x; lightPosArr[li*4+1]=1.35; lightPosArr[li*4+2]=f.z; lightPosArr[li*4+3]=4.2;
@@ -5506,12 +6029,13 @@ function renderScene3D() {
     }
   }
 
-  // 6. Render Both Articulated Wuxia Fighters (and record blade positions for trails!)
-  drawFighterModel(player, null, 1.0, true);
-  drawFighterModel(enemy, null, 1.0, true);
+  // 6. Render All Articulated Wuxia Fighters (and record blade positions for trails!)
+  for (const f of allFighters) {
+    drawFighterModel(f, null, 1.0, true);
+  }
 
   // Push sword trail samples when swinging or charging/dashing
-  for (const f of [player, enemy]) {
+  for (const f of allFighters) {
     const activeTrailStates = [
       ST.FEINT, ST.FEINT_WRAP, ST.FEINT_C1, ST.FEINT_C2, ST.FEINT_C3,
       ST.HEAVY_SLASH, ST.QI_CAST, ST.COUNTER, ST.THRUST, ST.EXEC_ATK
@@ -5557,7 +6081,7 @@ function renderScene3D() {
   drawFxMesh(MESH.quad, tmpM4, [1.0, 0.98, 0.92, 0.98], 3.0, moonTex);
 
   // Soft Feathered Ground Contact Shadows under fighters
-  for (const f of [player, enemy]) {
+  for (const f of allFighters) {
     const jScale = Math.max(0.55, 1.0 - (f.pose.jumpY || 0) * 0.35);
     m4Identity(tmpM4);
     m4Translate(tmpM4, f.x, 0.02, f.z);
@@ -5567,17 +6091,20 @@ function renderScene3D() {
   }
 
   // Flowing 3D Cloth Streamers (飘带)
-  drawClothRibbon(player.clothA, [0.76, 0.94, 0.92]);
-  drawClothRibbon(player.clothB, [0.42, 0.80, 0.84]);
-  drawClothRibbon(enemy.clothA, [0.85, 0.22, 0.24]);
-  drawClothRibbon(enemy.clothB, [0.65, 0.15, 0.18]);
+  for (const f of allFighters) {
+    const colA = f.palette ? f.palette.clothA : (f.isPlayer ? [0.76, 0.94, 0.92] : [0.85, 0.22, 0.24]);
+    const colB = f.palette ? f.palette.clothB : (f.isPlayer ? [0.42, 0.80, 0.84] : [0.65, 0.15, 0.18]);
+    drawClothRibbon(f.clothA, colA);
+    drawClothRibbon(f.clothB, colB);
+  }
 
   // 2B. Additive Glowing VFX!
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
 
   // 3D Sword-Trail Ribbons
-  drawSwordTrailRibbon(player.trail);
-  drawSwordTrailRibbon(enemy.trail);
+  for (const f of allFighters) {
+    drawSwordTrailRibbon(f.trail);
+  }
 
   // 3D Fresnel Ghost Afterimages (残影)
   for (const af of afterimages) {
@@ -5586,7 +6113,7 @@ function renderScene3D() {
   }
 
   // 3D Spinning Taiji Parry Shield & Helical Thrust Drill & Broken Ring & Charge Aura
-  for (const f of [player, enemy]) {
+  for (const f of allFighters) {
     if (f.shieldAlpha > 0.04) {
       const fx = Math.sin(f.yaw), fz = Math.cos(f.yaw);
       m4Identity(tmpM4);
@@ -5764,10 +6291,11 @@ function renderOverlay2D() {
   const me = getMe(), op = getOpp();
 
   // 1. Subtle Wuxia Ink Vignette (intensifies on low HP or Execution!)
-  const vigAlpha = game.camExecTimer > 0 ? 0.58 : (me.hp < 350 ? 0.36 : 0.22);
+  const lowHp = me.maxHp > 1 && (me.hp / me.maxHp) < 0.26;
+  const vigAlpha = game.camExecTimer > 0 ? 0.58 : (lowHp ? 0.36 : 0.22);
   const vg = fx2d.createRadialGradient(w*0.5, h*0.5, Math.min(w,h)*0.28, w*0.5, h*0.5, Math.max(w,h)*0.68);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, me.hp < 350 && game.camExecTimer <= 0 ? `rgba(60,8,12,${vigAlpha})` : `rgba(4,7,14,${vigAlpha})`);
+  vg.addColorStop(1, lowHp && game.camExecTimer <= 0 ? `rgba(60,8,12,${vigAlpha})` : `rgba(4,7,14,${vigAlpha})`);
   fx2d.fillStyle = vg;
   fx2d.fillRect(0, 0, w, h);
 
@@ -5832,8 +6360,57 @@ function renderOverlay2D() {
 
   if (game.mode === 'title') return;
 
-  // 4. Projected 3D Broken-Stance Execution Sigil 「破」 over opponent or self!
-  for (const f of [op, me]) {
+  // 3.8. Target Lock-On Reticle & Multi-Enemy Overhead HP/Stance Bars (三英战吕布!)
+  if (camState.targetLocked && op && op.state !== ST.DEAD) {
+    const sp = projectWorldToScreen(op.x, 1.25, op.z);
+    if (sp) {
+      const r = (10 + Math.sin(game.time * 6) * 1.4) * dpr;
+      fx2d.save();
+      fx2d.translate(sp.x, sp.y);
+      fx2d.rotate(PI * 0.25);
+      fx2d.strokeStyle = 'rgba(110, 245, 224, 0.85)';
+      fx2d.shadowColor = '#40e8cf';
+      fx2d.shadowBlur = 10 * dpr;
+      fx2d.lineWidth = 2 * dpr;
+      fx2d.strokeRect(-r * 0.65, -r * 0.65, r * 1.3, r * 1.3);
+      fx2d.fillStyle = '#d8fff8';
+      fx2d.fillRect(-2 * dpr, -2 * dpr, 4 * dpr, 4 * dpr);
+      fx2d.restore();
+    }
+  }
+  if (!net.active && enemies.length > 1) {
+    for (const e of enemies) {
+      if (e.state === ST.DEAD) continue;
+      const sp = projectWorldToScreen(e.x, 2.08, e.z);
+      if (!sp) continue;
+      const isLocked = (camState.targetLocked && e === op);
+      const bw = 78 * dpr, bh = 6 * dpr;
+      fx2d.save();
+      fx2d.translate(sp.x, sp.y);
+      fx2d.font = `bold ${11 * dpr}px "STKaiti","KaiTi","PingFang SC",serif`;
+      fx2d.textAlign = 'center';
+      fx2d.fillStyle = isLocked ? '#8efae5' : '#f2dfba';
+      fx2d.strokeStyle = 'rgba(4,8,16,0.9)';
+      fx2d.lineWidth = 3 * dpr;
+      const nm = isLocked ? `◎ ${e.name}` : e.name;
+      fx2d.strokeText(nm, 0, -10 * dpr);
+      fx2d.fillText(nm, 0, -10 * dpr);
+      fx2d.fillStyle = 'rgba(8, 12, 22, 0.82)';
+      fx2d.fillRect(-bw * 0.5 - 1, -2 * dpr, bw + 2, bh + 2);
+      fx2d.fillStyle = isLocked ? '#ff6f5c' : '#d64545';
+      fx2d.fillRect(-bw * 0.5, -2 * dpr + 1, bw * clamp(e.hp / e.maxHp, 0, 1), bh);
+      // 5 mini stance pips under HP bar
+      const pw = (bw - 8 * dpr) / 5;
+      for (let i = 0; i < 5; i++) {
+        fx2d.fillStyle = e.stanceBroken ? '#ff4f42' : (i < e.stance ? '#ffd97a' : 'rgba(255,255,255,0.16)');
+        fx2d.fillRect(-bw * 0.5 + i * (pw + 2 * dpr), bh + 2 * dpr, pw, 3 * dpr);
+      }
+      fx2d.restore();
+    }
+  }
+
+  // 4. Projected 3D Broken-Stance Execution Sigil 「破」 over any broken fighter!
+  for (const f of getAllFighters()) {
     if (f.stanceBroken && f.state !== ST.DEAD && f.state !== ST.EXEC_VICTIM) {
       const sp = projectWorldToScreen(f.x, 1.35, f.z);
       if (sp) {
@@ -5862,7 +6439,7 @@ function renderOverlay2D() {
         fx2d.font = `bold ${11 * dpr}px Consolas, monospace`;
         fx2d.fillStyle = '#ffbfa8';
         fx2d.fillText(f.brokenTimer.toFixed(1) + 's', 0, 21 * dpr);
-        if (f === op && Math.hypot(op.x - me.x, op.z - me.z) <= COMBAT.EXEC_RANGE) {
+        if (f !== me && Math.hypot(f.x - me.x, f.z - me.z) <= COMBAT.EXEC_RANGE) {
           fx2d.font = `bold ${13 * dpr}px "PingFang SC","Microsoft YaHei",sans-serif`;
           fx2d.fillStyle = '#ffe594';
           fx2d.fillText('[F] 破击', 0, -rad - 12 * dpr);
@@ -5933,47 +6510,50 @@ function renderOverlay2D() {
     fx2d.restore();
   }
 
-  // 6. Opponent Move Telegraph Indicator (Clear Wuxia Martial Intuition!)
-  if (op.state === ST.HEAVY_CHARGE || (op.state === ST.HEAVY_SLASH && op.stateT < op.moveHitT)) {
-    const sp = projectWorldToScreen(op.x, 2.35, op.z);
-    if (sp) {
-      const isQi = op.state === ST.HEAVY_CHARGE && op.chargeTime >= op.qiThreshold();
-      const isFullQi = isQi && op.getScaledQiDamage().isFull;
-      fx2d.save();
-      fx2d.font = `bold ${16 * dpr}px "STKaiti","KaiTi","PingFang SC",serif`;
-      fx2d.textAlign = 'center';
-      fx2d.fillStyle = isFullQi ? '#ffe46b' : (isQi ? '#7cf7ff' : '#ffbe5c');
-      fx2d.shadowColor = isFullQi ? '#ff9d1a' : (isQi ? '#00d8ff' : '#ff6a00');
-      fx2d.shadowBlur = 12 * dpr;
-      fx2d.fillText(
-        isFullQi ? '⚡ 满蓄剑气 [穿招75% · Shift滑步闪避]' : (isQi ? '⚡ 剑气蓄势 [空格格挡→突刺]' : '🔥 蓄劲 [空格招架→反击]'),
-        sp.x, sp.y
-      );
-      fx2d.restore();
-    }
-  } else if (op.isParrying()) {
-    const sp = projectWorldToScreen(op.x, 2.35, op.z);
-    if (sp) {
-      fx2d.save();
-      fx2d.font = `bold ${16 * dpr}px "STKaiti","KaiTi","PingFang SC",serif`;
-      fx2d.textAlign = 'center';
-      fx2d.fillStyle = '#8efae5';
-      fx2d.shadowColor = '#2be8c8';
-      fx2d.shadowBlur = 12 * dpr;
-      fx2d.fillText('🛡 招架中 [左键虚招→绕背3连]', sp.x, sp.y);
-      fx2d.restore();
-    }
-  } else if (op.state === ST.FEINT && op.stateT < op.moveHitT) {
-    const sp = projectWorldToScreen(op.x, 2.35, op.z);
-    if (sp) {
-      fx2d.save();
-      fx2d.font = `bold ${15 * dpr}px "STKaiti","KaiTi","PingFang SC",serif`;
-      fx2d.textAlign = 'center';
-      fx2d.fillStyle = '#9cf8eb';
-      fx2d.shadowColor = '#3be0c8';
-      fx2d.shadowBlur = 10 * dpr;
-      fx2d.fillText(op.isDashFeint ? '💨 疾影虚刺 [右键蓄劲→2倍伤]' : '🌀 虚招起手 [右键蓄劲→2倍伤]', sp.x, sp.y);
-      fx2d.restore();
+  // 6. Opponent Move Telegraph Indicators (supports all living enemies in 1v3!)
+  const oppList = net.active ? [op] : getLivingEnemies();
+  for (const oppUnit of oppList) {
+    if (oppUnit.state === ST.HEAVY_CHARGE || (oppUnit.state === ST.HEAVY_SLASH && oppUnit.stateT < oppUnit.moveHitT)) {
+      const sp = projectWorldToScreen(oppUnit.x, 2.42, oppUnit.z);
+      if (sp) {
+        const isQi = oppUnit.state === ST.HEAVY_CHARGE && oppUnit.chargeTime >= oppUnit.qiThreshold();
+        const isFullQi = isQi && oppUnit.getScaledQiDamage().isFull;
+        fx2d.save();
+        fx2d.font = `bold ${15 * dpr}px "STKaiti","KaiTi","PingFang SC",serif`;
+        fx2d.textAlign = 'center';
+        fx2d.fillStyle = isFullQi ? '#ffe46b' : (isQi ? '#7cf7ff' : '#ffbe5c');
+        fx2d.shadowColor = isFullQi ? '#ff9d1a' : (isQi ? '#00d8ff' : '#ff6a00');
+        fx2d.shadowBlur = 12 * dpr;
+        fx2d.fillText(
+          isFullQi ? '⚡ 满蓄剑气 [穿招75% · Shift滑步]' : (isQi ? '⚡ 剑气蓄势 [空格格挡→突刺]' : '🔥 蓄劲 [空格招架→反击]'),
+          sp.x, sp.y
+        );
+        fx2d.restore();
+      }
+    } else if (oppUnit.isParrying()) {
+      const sp = projectWorldToScreen(oppUnit.x, 2.42, oppUnit.z);
+      if (sp) {
+        fx2d.save();
+        fx2d.font = `bold ${15 * dpr}px "STKaiti","KaiTi","PingFang SC",serif`;
+        fx2d.textAlign = 'center';
+        fx2d.fillStyle = '#8efae5';
+        fx2d.shadowColor = '#2be8c8';
+        fx2d.shadowBlur = 12 * dpr;
+        fx2d.fillText('🛡 招架中 [左键虚招→绕背3连]', sp.x, sp.y);
+        fx2d.restore();
+      }
+    } else if (oppUnit.state === ST.FEINT && oppUnit.stateT < oppUnit.moveHitT) {
+      const sp = projectWorldToScreen(oppUnit.x, 2.42, oppUnit.z);
+      if (sp) {
+        fx2d.save();
+        fx2d.font = `bold ${14.5 * dpr}px "STKaiti","KaiTi","PingFang SC",serif`;
+        fx2d.textAlign = 'center';
+        fx2d.fillStyle = '#9cf8eb';
+        fx2d.shadowColor = '#3be0c8';
+        fx2d.shadowBlur = 10 * dpr;
+        fx2d.fillText(oppUnit.isDashFeint ? '💨 疾影虚刺 [右键蓄劲→2倍伤]' : '🌀 虚招起手 [右键蓄劲→2倍伤]', sp.x, sp.y);
+        fx2d.restore();
+      }
     }
   }
 
@@ -6072,19 +6652,39 @@ const dom = {
 
   timer: document.getElementById('duelTimer'),
   execCounter: document.getElementById('execCounter'),
+  squadBar: document.getElementById('squadBar'),
+  camLockText: document.getElementById('camLockText'),
+  camMouseText: document.getElementById('camMouseText'),
+  camZoomText: document.getElementById('camZoomText'),
   prompt: document.getElementById('actionPrompt'),
   promptBadge: document.getElementById('promptBadge'),
   promptKey: document.getElementById('promptKey'),
   promptText: document.getElementById('promptText')
 };
 
+function updateCamModeHUD() {
+  if (!dom.camLockText) return;
+  if (camState.targetLocked) {
+    dom.camLockText.textContent = (!net.active && enemies.length > 1) ? '◎ 目标锁定 (Tab切目标)' : '◎ 目标锁定';
+    dom.camLockText.className = 'dot-on';
+  } else {
+    dom.camLockText.textContent = '✦ 自由动作视角';
+    dom.camLockText.className = 'dot-free';
+  }
+  const lockedMouse = camState.pointerLocked || camState.mouseLocked;
+  dom.camMouseText.textContent = lockedMouse ? '鼠标已锁 (甩鼠转视角)' : '鼠标自由';
+  dom.camMouseText.className = lockedMouse ? 'dot-on' : '';
+  dom.camZoomText.textContent = `视距 ${camState.zoomDist.toFixed(1)}m (滚轮)`;
+}
+
 function updateHUD() {
   if (game.mode === 'title') return;
 
   const syncFighter = (f, hpTxt, hpFill, hpTrail, pips, pipRow, bBar, bFill, bTxt, dashPips, dashMeta, tagsEl) => {
-    hpTxt.textContent = `${Math.ceil(f.hp)} / ${COMBAT.MAX_HP}`;
-    hpFill.style.width = `${(f.hp / COMBAT.MAX_HP) * 100}%`;
-    hpTrail.style.width = `${(f.displayHp / COMBAT.MAX_HP) * 100}%`;
+    const maxH = f.maxHp || COMBAT.MAX_HP;
+    hpTxt.textContent = `${Math.ceil(f.hp)} / ${maxH}`;
+    hpFill.style.width = `${(f.hp / maxH) * 100}%`;
+    hpTrail.style.width = `${(f.displayHp / maxH) * 100}%`;
 
     if (f.stanceBroken) {
       pipRow.style.display = 'none';
@@ -6129,6 +6729,7 @@ function updateHUD() {
 
     // Live state tags
     const tags = [];
+    if (!net.active && f === player && game.soloMode === 'oneHit') tags.push(['片叶不沾身 · 一血无伤', 'warn']);
     if (f.stanceBroken) tags.push(['破定 · 前摇+50%', 'warn']);
     if (f.state === ST.STAGGER) tags.push(['僵直', 'warn']);
     if (f.state === ST.DASH && f.invuln > 0) tags.push(['滑步无敌', 'jade']);
@@ -6149,19 +6750,53 @@ function updateHUD() {
   syncFighter(me, dom.pHpText, dom.pHpFill, dom.pHpTrail, dom.pStancePips, dom.pStanceRow, dom.pBrokenBar, dom.pBrokenFill, dom.pBrokenText, dom.pDashPips, dom.pDashMeta, dom.pTags);
   syncFighter(op, dom.eHpText, dom.eHpFill, dom.eHpTrail, dom.eStancePips, dom.eStanceRow, dom.eBrokenBar, dom.eBrokenFill, dom.eBrokenText, dom.eDashPips, dom.eDashMeta, dom.eTags);
 
+  if (!net.active) {
+    document.getElementById('pTitleText').textContent = player.title || '青衫剑客 · 玩家';
+    document.getElementById('eNameText').textContent = op.name || '断岳';
+    document.getElementById('eTitleText').textContent = op.title || (game.soloMode === 'dummy' ? '练功木桩 · 不动' : '玄衣剑豪 · AI');
+    if (game.soloMode === 'luBu3') {
+      const aliveCnt = getLivingEnemies().length;
+      document.getElementById('crestTitle').textContent = `三英战吕布 · 残敌 ${aliveCnt}/3`;
+      dom.squadBar.style.display = 'flex';
+      dom.squadBar.innerHTML = enemies.map((e) => {
+        const dead = e.state === ST.DEAD;
+        const locked = (camState.targetLocked && e === op && !dead);
+        const pct = Math.round(clamp(e.hp / e.maxHp, 0, 1) * 100);
+        return `<div class="squad-chip${locked ? ' locked' : ''}${dead ? ' dead' : ''}">
+          <div class="squad-chip-head"><span>${locked ? '◎ ' : ''}${e.name}</span><span>${Math.ceil(e.hp)}</span></div>
+          <div class="squad-chip-bar"><div class="squad-chip-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+    } else {
+      dom.squadBar.style.display = 'none';
+      if (game.soloMode === 'seaGod9') {
+        document.getElementById('crestTitle').textContent = `海神九考 · 第 ${game.seaTrial}/9 考`;
+      } else if (game.soloMode === 'oneHit') {
+        document.getElementById('crestTitle').textContent = '片叶不沾身 · 一血';
+      } else {
+        document.getElementById('crestTitle').textContent = '问道对弈';
+      }
+    }
+  } else {
+    dom.squadBar.style.display = 'none';
+  }
+  updateCamModeHUD();
+
   const mins = Math.floor(matchStats.time / 60);
   const secs = Math.floor(matchStats.time % 60);
   dom.timer.textContent = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
-  dom.execCounter.textContent = `破击 ${matchStats.playerExecs} : ${matchStats.aiExecs}`;
+  dom.execCounter.textContent = game.soloMode === 'seaGod9' && !net.active
+    ? `引血斩敌 ${matchStats.kills}/9`
+    : `破击 ${matchStats.playerExecs} : ${matchStats.aiExecs}`;
 
-  // Dynamic Action Prompt Priority (Always relative to Local Player `me` vs `op`!)
-  const dist = Math.hypot(op.x - me.x, op.z - me.z);
+  // Dynamic Action Prompt Priority (checks all living enemies in 1v3!)
+  const execCand = (net.active ? [op] : getLivingEnemies()).find(e => e.stanceBroken && e.state !== ST.EXEC_VICTIM && e.state !== ST.DEAD && Math.hypot(e.x - me.x, e.z - me.z) <= COMBAT.EXEC_RANGE);
   let showPrompt = false;
-  if (op.stanceBroken && op.state !== ST.EXEC_VICTIM && op.state !== ST.DEAD && dist <= COMBAT.EXEC_RANGE) {
+  if (execCand) {
     showPrompt = true;
     dom.promptBadge.className = 'prompt-badge crimson';
     dom.promptKey.textContent = 'F';
-    dom.promptText.textContent = `破击 · 处决！（剩余 ${op.brokenTimer.toFixed(1)}s）`;
+    dom.promptText.textContent = `破击 · 处决${enemies.length > 1 ? execCand.name : ''}！（剩余 ${execCand.brokenTimer.toFixed(1)}s）`;
   } else if (me.state === ST.THRUST_READY) {
     showPrompt = true;
     dom.promptBadge.className = 'prompt-badge jade';
@@ -6439,9 +7074,10 @@ const net = {
       dom.eDashPips.forEach(p => { p.classList.add('ai'); p.classList.remove('player'); });
       document.getElementById('crestTitle').textContent = '问道对弈';
       document.getElementById('pingBadge').style.display = 'none';
-      document.getElementById('btnRestart').textContent = '重开';
-      document.getElementById('btnPauseRestart').textContent = '重新开始';
-      document.getElementById('btnBackTitle').textContent = '更换境界';
+      document.getElementById('btnRestart').textContent = '返回主界面';
+      document.getElementById('btnPauseRestart').textContent = '返回主界面';
+      document.getElementById('btnBackTitle').style.display = '';
+      document.getElementById('btnBackTitle').textContent = '返回主界面';
     }
   },
 
@@ -6449,6 +7085,13 @@ const net = {
     sfx.init();
     this.active = true;
     this.holdingHeavyLocal = false;
+    enemies = [enemy];
+    aiBrains = [aiBrain];
+    camState.targetLocked = true;
+    camState.lockedEnemyIdx = 0;
+    camState.zoomDist = 6.2;
+    camState.currentZoom = 6.2;
+    setMouseLock(false);
     game.mode = 'playing';
     game.hitStop = 0;
     game.timeScale = 1.0;
@@ -6473,12 +7116,14 @@ const net = {
     document.getElementById('hud').classList.add('visible');
     document.getElementById('utilBar').style.display = 'flex';
     document.getElementById('btnRematch').textContent = '再战一局';
+    document.getElementById('btnBackTitle').style.display = '';
     if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
   },
 
   returnToLobby(notice = '') {
     this.active = false;
     this.holdingHeavyLocal = false;
+    setMouseLock(false);
     sfx.stopChargeHum();
     game.mode = 'title';
     document.getElementById('pauseOverlay').classList.add('hidden');
@@ -6622,24 +7267,147 @@ const net = {
       document.getElementById('stDouble').textContent = mySt.doubles;
       document.getElementById('stDmg').textContent = Math.round(mySt.totalDmg);
       document.getElementById('btnRematch').textContent = '再战一局';
+      document.getElementById('btnBackTitle').style.display = '';
       document.getElementById('resultOverlay').classList.remove('hidden');
     }, 1500);
   }
 };
 
 function getMe() { return (net.active && net.role === 'p2') ? enemy : player; }
-function getOpp() { return (net.active && net.role === 'p2') ? player : enemy; }
+function getOpp() { return (net.active && net.role === 'p2') ? player : (net.active ? enemy : getActiveTarget()); }
 
 // ============================================================================
-// 16. INPUT HANDLING (Mouse LMB/RMB + Keyboard WASD / Space / Shift / F / J / K)
+// 16. INPUT HANDLING (Action Camera, Pointer Lock, Fullscreen, Zoom & Combat)
 // ============================================================================
 const keys = {};
 
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+function setMouseLock(wantLock) {
+  camState.mouseLocked = !!wantLock;
+  if (wantLock) {
+    try {
+      if (glCanvas.requestPointerLock) {
+        const res = glCanvas.requestPointerLock();
+        if (res && typeof res.catch === 'function') res.catch(() => {});
+      }
+    } catch (_) {}
+  } else {
+    try {
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+    } catch (_) {}
+  }
+  updateCamModeHUD();
+}
+
+function toggleTargetLock() {
+  if (camState.targetLocked) {
+    // Switch to Free Action-Game Camera (sync angle cleanly from current camera view!)
+    const vx = game.camTarget[0] - game.camPos[0];
+    const vz = game.camTarget[2] - game.camPos[2];
+    if (Math.hypot(vx, vz) > 0.05) {
+      camState.freeYaw = Math.atan2(vx, vz);
+    } else {
+      camState.freeYaw = getMe().yaw;
+    }
+    camState.freePitch = clamp(camState.freePitch, 0.14, 0.55);
+    camState.targetLocked = false;
+    setMouseLock(true);
+    if (net.active) net.send({ type: 'input', action: 'move', f: 0, r: 0, freeYaw: camState.freeYaw, locked: false });
+  } else {
+    // Re-lock onto living enemy closest to camera forward ray!
+    camState.targetLocked = true;
+    if (!net.active && enemies.length > 1) {
+      const alive = getLivingEnemies();
+      if (alive.length) {
+        const cfx = Math.sin(camState.freeYaw), cfz = Math.cos(camState.freeYaw);
+        let best = alive[0], bestScore = -999;
+        for (const e of alive) {
+          const dx = e.x - player.x, dz = e.z - player.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const score = (dx / d) * cfx + (dz / d) * cfz - d * 0.04;
+          if (score > bestScore) { bestScore = score; best = e; }
+        }
+        camState.lockedEnemyIdx = enemies.indexOf(best);
+      }
+    }
+    if (net.active) net.send({ type: 'input', action: 'move', f: 0, r: 0, locked: true });
+  }
+  updateCamModeHUD();
+}
+
+function cycleLockedEnemy() {
+  if (net.active || enemies.length <= 1) return;
+  const alive = getLivingEnemies();
+  if (alive.length <= 1) return;
+  camState.targetLocked = true;
+  const cur = getActiveTarget();
+  const pos = alive.indexOf(cur);
+  const next = alive[(pos + 1) % alive.length];
+  camState.lockedEnemyIdx = enemies.indexOf(next);
+  updateCamModeHUD();
+}
+
+document.addEventListener('pointerlockchange', () => {
+  const isPL = (document.pointerLockElement === glCanvas);
+  camState.pointerLocked = isPL;
+  if (!isPL) camState.mouseLocked = false;
+  updateCamModeHUD();
+});
+
+document.addEventListener('fullscreenchange', () => {
+  const btn = document.getElementById('btnFullscreen');
+  if (btn) btn.textContent = document.fullscreenElement ? '退出全屏 (F11)' : '全屏 (F11)';
+  handleResize();
+});
+
 window.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+
+window.addEventListener('mousemove', (e) => {
+  if (game.mode !== 'playing') return;
+  if (!camState.targetLocked && (camState.pointerLocked || camState.mouseLocked)) {
+    const mx = clamp(e.movementX || 0, -120, 120);
+    const my = clamp(e.movementY || 0, -120, 120);
+    camState.freeYaw = normAngle(camState.freeYaw - mx * camState.sensitivity);
+    camState.freePitch = clamp(camState.freePitch + my * camState.sensitivity * 0.78, -0.18, 0.96);
+  }
+});
+
+window.addEventListener('wheel', (e) => {
+  if (game.mode !== 'playing') return;
+  e.preventDefault();
+  const dir = Math.sign(e.deltaY);
+  if (dir !== 0) {
+    camState.zoomDist = clamp(camState.zoomDist + dir * 0.58, 3.4, 11.8);
+    updateCamModeHUD();
+  }
+}, { passive: false });
 
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   const code = e.code;
+
+  if (code === 'F11') {
+    e.preventDefault();
+    toggleFullscreen();
+    return;
+  }
+  if (code === 'AltLeft' || code === 'AltRight') {
+    if (game.mode === 'playing') {
+      e.preventDefault();
+      if (!e.repeat) setMouseLock(!camState.mouseLocked);
+    }
+    return;
+  }
+
   if (e.repeat) return;
   keys[code] = true;
 
@@ -6655,80 +7423,100 @@ window.addEventListener('keydown', (e) => {
   if (game.mode !== 'playing') return;
   sfx.init();
 
+  if (code === 'Tab' || code === 'KeyQ') {
+    if (!net.active && enemies.length > 1) {
+      e.preventDefault();
+      cycleLockedEnemy();
+    }
+    return;
+  }
+
+  const aimPayload = camState.targetLocked ? { locked: true } : { freeYaw: camState.freeYaw, locked: false };
   if (net.active) {
-    if (code === 'Space') { e.preventDefault(); net.send({ type: 'input', action: 'parry' }); }
+    if (code === 'Space') { e.preventDefault(); net.send({ type: 'input', action: 'parry', ...aimPayload }); }
     else if (code === 'KeyF') { net.send({ type: 'input', action: 'exec' }); }
     else if (code === 'ShiftLeft' || code === 'ShiftRight') {
       e.preventDefault();
       const mf = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
       const mr = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
       net.holdingHeavyLocal = false;
-      net.send({ type: 'input', action: 'dash', mf, mr });
-    } else if (code === 'KeyJ') { net.send({ type: 'input', action: 'feint' }); }
-    else if (code === 'KeyK') { net.holdingHeavyLocal = true; net.send({ type: 'input', action: 'heavy_down' }); }
+      net.send({ type: 'input', action: 'dash', mf, mr, ...aimPayload });
+    } else if (code === 'KeyJ') { net.send({ type: 'input', action: 'feint', ...aimPayload }); }
+    else if (code === 'KeyK') { net.holdingHeavyLocal = true; net.send({ type: 'input', action: 'heavy_down', ...aimPayload }); }
     return;
   }
 
+  const targetOpp = getActiveTarget();
   if (code === 'Space') {
     e.preventDefault();
-    if (player.startParry(enemy)) {
-      aiBrain.notePlayerAction('parry');
+    if (player.startParry(targetOpp)) {
+      noteAllAIs('parry');
     } else {
       player.parryBuffer = 0.16;
     }
   } else if (code === 'KeyF') {
-    player.tryExecution(enemy);
+    player.tryExecution(targetOpp);
   } else if (code === 'ShiftLeft' || code === 'ShiftRight') {
     e.preventDefault();
     const mf = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
     const mr = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
-    player.startDash(enemy, mf, mr);
+    player.startDash(targetOpp, mf, mr);
   } else if (code === 'KeyJ') {
-    if (player.startFeint(enemy)) aiBrain.notePlayerAction('feint');
+    if (player.startFeint(targetOpp)) noteAllAIs('feint');
   } else if (code === 'KeyK') {
-    if (player.startHeavyPress(enemy)) aiBrain.notePlayerAction('heavy');
+    if (player.startHeavyPress(targetOpp)) noteAllAIs('heavy');
   }
 });
 
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
   if (game.mode === 'playing' && e.code === 'KeyK') {
-    if (net.active) { net.holdingHeavyLocal = false; net.send({ type: 'input', action: 'heavy_up' }); }
-    else player.releaseHeavy(enemy);
+    const aimPayload = camState.targetLocked ? { locked: true } : { freeYaw: camState.freeYaw, locked: false };
+    if (net.active) { net.holdingHeavyLocal = false; net.send({ type: 'input', action: 'heavy_up', ...aimPayload }); }
+    else player.releaseHeavy(getActiveTarget());
   }
 });
 
 window.addEventListener('mousedown', (e) => {
   if (game.mode !== 'playing') return;
-  if (e.target.closest('button') || e.target.closest('input')) return;
+  if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('input') || e.target.closest('select'))) return;
   sfx.init();
-  if (net.active) {
-    if (e.button === 0) net.send({ type: 'input', action: 'feint' });
-    else if (e.button === 2) { net.holdingHeavyLocal = true; net.send({ type: 'input', action: 'heavy_down' }); }
+  if (e.button === 1) {
+    e.preventDefault();
+    toggleTargetLock();
     return;
   }
+  const aimPayload = camState.targetLocked ? { locked: true } : { freeYaw: camState.freeYaw, locked: false };
+  if (net.active) {
+    if (e.button === 0) net.send({ type: 'input', action: 'feint', ...aimPayload });
+    else if (e.button === 2) { net.holdingHeavyLocal = true; net.send({ type: 'input', action: 'heavy_down', ...aimPayload }); }
+    return;
+  }
+  const targetOpp = getActiveTarget();
   if (e.button === 0) {
-    if (player.startFeint(enemy)) aiBrain.notePlayerAction('feint');
+    if (player.startFeint(targetOpp)) noteAllAIs('feint');
   } else if (e.button === 2) {
-    if (player.startHeavyPress(enemy)) aiBrain.notePlayerAction('heavy');
+    if (player.startHeavyPress(targetOpp)) noteAllAIs('heavy');
   }
 });
 
 window.addEventListener('mouseup', (e) => {
   if (game.mode !== 'playing') return;
   if (e.button === 2) {
-    if (net.active) { net.holdingHeavyLocal = false; net.send({ type: 'input', action: 'heavy_up' }); }
-    else player.releaseHeavy(enemy);
+    const aimPayload = camState.targetLocked ? { locked: true } : { freeYaw: camState.freeYaw, locked: false };
+    if (net.active) { net.holdingHeavyLocal = false; net.send({ type: 'input', action: 'heavy_up', ...aimPayload }); }
+    else player.releaseHeavy(getActiveTarget());
   }
 });
 
 window.addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
+  setMouseLock(false);
   if (net.active) {
     net.send({ type: 'input', action: 'move', f: 0, r: 0 });
     if (net.holdingHeavyLocal) { net.holdingHeavyLocal = false; net.send({ type: 'input', action: 'heavy_up' }); }
   } else if (player.holdingHeavy) {
-    player.releaseHeavy(enemy);
+    player.releaseHeavy(getActiveTarget());
   }
   sfx.stopChargeHum();
 });
@@ -6800,42 +7588,38 @@ document.querySelectorAll('.diff-btn[data-diff]').forEach(btn => {
     document.querySelectorAll('.diff-btn[data-diff]').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     aiBrain.difficulty = btn.dataset.diff;
+    const desc = document.getElementById('modeDescText');
+    if (desc && MODE_DESCS[btn.dataset.diff]) desc.textContent = MODE_DESCS[btn.dataset.diff];
   });
 });
 document.getElementById('btnStart').addEventListener('click', () => {
   net.active = false;
-  net.applyHudRoleLabels();
   game.startMatch();
 });
+document.getElementById('btnFullscreen').addEventListener('click', (e) => { e.currentTarget.blur(); toggleFullscreen(); });
 document.getElementById('btnResume').addEventListener('click', (e) => { e.currentTarget.blur(); game.togglePause(); });
 document.getElementById('btnPause').addEventListener('click', (e) => { e.currentTarget.blur(); game.togglePause(); });
 document.getElementById('btnRestart').addEventListener('click', (e) => {
   e.currentTarget.blur();
   if (net.active) { net.send({ type: 'leave_room' }); net.returnToLobby(); }
-  else game.startMatch();
+  else game.returnToMainMenu();
 });
 document.getElementById('btnPauseRestart').addEventListener('click', (e) => {
   e.currentTarget.blur();
   if (net.active) { net.send({ type: 'leave_room' }); net.returnToLobby(); }
-  else game.startMatch();
+  else game.returnToMainMenu();
 });
 document.getElementById('btnRematch').addEventListener('click', (e) => {
   e.currentTarget.blur();
   if (net.active) net.send({ type: 'request_rematch' });
-  else game.startMatch();
+  else game.returnToMainMenu();
 });
 document.getElementById('btnBackTitle').addEventListener('click', () => {
   if (net.active) {
     net.send({ type: 'leave_room' });
     net.returnToLobby();
   } else {
-    game.mode = 'title';
-    document.getElementById('resultOverlay').classList.add('hidden');
-    document.getElementById('hud').classList.remove('visible');
-    document.getElementById('utilBar').style.display = 'none';
-    document.getElementById('startOverlay').classList.remove('hidden');
-    player.reset();
-    enemy.reset();
+    game.returnToMainMenu();
   }
 });
 document.getElementById('btnSound').addEventListener('click', (e) => {
@@ -6914,9 +7698,12 @@ function frame(now) {
       sfx.updateAmbient(rawDt, true);
       const mf = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
       const mr = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
-      if (mf !== net.lastMoveSent.f || mr !== net.lastMoveSent.r || (now - net.lastMoveSent.t > 140 && (mf !== 0 || mr !== 0))) {
-        net.lastMoveSent = { f: mf, r: mr, t: now };
-        net.send({ type: 'input', action: 'move', f: mf, r: mr });
+      const fy = camState.targetLocked ? null : +camState.freeYaw.toFixed(3);
+      if (mf !== net.lastMoveSent.f || mr !== net.lastMoveSent.r || fy !== net.lastMoveSent.fy || (now - net.lastMoveSent.t > 140 && (mf !== 0 || mr !== 0))) {
+        net.lastMoveSent = { f: mf, r: mr, fy, t: now };
+        net.send(camState.targetLocked
+          ? { type: 'input', action: 'move', f: mf, r: mr, locked: true }
+          : { type: 'input', action: 'move', f: mf, r: mr, freeYaw: camState.freeYaw, locked: false });
       }
     }
     // Smooth client-side visual extrapolation between 60Hz snapshots
@@ -6944,10 +7731,31 @@ function frame(now) {
     if (ml > 1) { player.moveInput.f /= ml; player.moveInput.r /= ml; }
 
     if (simDt > 0) {
-      aiBrain.update(enemy, player, simDt);
-      updateFighter(player, enemy, simDt);
-      updateFighter(enemy, player, simDt);
-      separateFighters(player, enemy);
+      if (game.seaTrialPending > 0) {
+        game.seaTrialPending -= rawDt;
+        if (game.seaTrialPending <= 0) {
+          game.seaTrialPending = 0;
+          game.spawnNextSeaTrial();
+        }
+      }
+      game.updateSquadRoles(simDt);
+      const activeOpp = getActiveTarget();
+      for (let i = 0; i < enemies.length; i++) {
+        if (enemies[i].state !== ST.DEAD && aiBrains[i]) {
+          aiBrains[i].update(enemies[i], player, simDt);
+        }
+      }
+      updateFighter(player, activeOpp, simDt);
+      for (const e of enemies) {
+        updateFighter(e, player, simDt);
+      }
+      // Pairwise fighter separation across all active combatants (prevents 1v3 stacking!)
+      const activeList = getAllFighters().filter(f => f.state !== ST.DEAD);
+      for (let i = 0; i < activeList.length; i++) {
+        for (let j = i + 1; j < activeList.length; j++) {
+          separateFighters(activeList[i], activeList[j]);
+        }
+      }
       updateSwordQis(simDt);
     }
     updateEffects(simDt > 0 ? simDt : rawDt * 0.25);
@@ -6963,8 +7771,8 @@ function frame(now) {
     updateEffects(rawDt);
   } else if (game.mode === 'ended') {
     if (simDt > 0) {
-      updateFighter(player, enemy, simDt);
-      updateFighter(enemy, player, simDt);
+      updateFighter(player, getActiveTarget(), simDt);
+      for (const e of enemies) updateFighter(e, player, simDt);
       updateSwordQis(simDt);
     }
     updateEffects(simDt > 0 ? simDt : rawDt * 0.25);
@@ -6979,7 +7787,14 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Expose minimal debug hook for inspection if needed
-window.__WUXIA__ = { game, player, enemy, aiBrain, swordQis, COMBAT, ST, net, getMe, getOpp };
+window.__WUXIA__ = {
+  game, player, enemy,
+  get enemies() { return enemies; },
+  get aiBrains() { return aiBrains; },
+  aiBrain, swordQis, COMBAT, ST, net, camState,
+  getMe, getOpp, getActiveTarget, getLivingEnemies,
+  toggleFullscreen, setMouseLock, toggleTargetLock, cycleLockedEnemy
+};
 })();
 </script>
 </body>
