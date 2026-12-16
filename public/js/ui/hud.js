@@ -185,9 +185,9 @@ function updateHUD() {
     if (f.state === ST.STAGGER) tags.push(['僵直', 'warn']);
     if (f.state === ST.DASH && f.invuln > 0) tags.push(['滑步无敌', 'jade']);
     if (f.dashFeintTimer > 0 && f.state !== ST.FEINT && f.state !== ST.SPEAR_PIERCE) {
-      tags.push([isSpear ? '右键瞬发满蓄贯穿 / 左键疾刺' : '疾影虚刺就绪', isSpear ? 'gold' : 'jade']);
+      tags.push([isSpear ? '右键瞬发满蓄贯穿' : '左键疾影虚刺就绪', isSpear ? 'gold' : 'jade']);
     }
-    if (f.state === ST.FEINT && f.isDashFeint) tags.push([isSpear ? '惊虹疾刺!' : '疾影虚刺!', 'jade']);
+    if (f.state === ST.FEINT && f.isDashFeint && !isSpear) tags.push(['疾影虚刺!', 'jade']);
     if (f.state === ST.SPEAR_PIERCE) tags.push([f.pierceIsFull ? '满蓄贯穿!' : '惊魂贯穿', 'gold']);
     if (f.state === ST.HEAVY_CHARGE) {
       tags.push(f.getScaledQiDamage().isFull

@@ -331,12 +331,13 @@ class ServerFighter {
       }
       return false;
     }
-    const canDashCancel = (this.state === ST.DASH && this.stateT >= 0.18);
+    const isSpear = this.weapon === WEAPON.SPEAR;
+    // 流云剑：滑步可衔接虚招「疾影虚刺」；惊魂枪：无滑步虚招衔接（滑步衔接蓄劲瞬发满蓄贯穿）
+    const canDashCancel = (!isSpear && this.state === ST.DASH && this.stateT >= 0.18);
     if (!this.canAct() && !canDashCancel) return false;
-    const isDashThrust = this.dashFeintTimer > 0;
+    const isDashThrust = (!isSpear && this.dashFeintTimer > 0);
     this.dashFeintTimer = 0;
     const m = this.startupMult();
-    const isSpear = this.weapon === WEAPON.SPEAR;
     const hitT = (isDashThrust ? 0.27 : (isSpear ? 0.24 : 0.25)) * m;
     this.faceTarget(opp, 1.0);
     const recDur = isDashThrust ? 0.34 : (isSpear ? 0.44 : 0.30);
@@ -348,8 +349,8 @@ class ServerFighter {
     this.moveChainT = hitT + (isDashThrust ? 0.14 : (isSpear ? COMBAT.SPEAR_F1_CHAIN_GAP : 0.10));
     if (isDashThrust) {
       const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-      const col = isSpear ? [1.0, 0.56, 0.32] : [0.35, 0.98, 0.92];
-      this.room.emit({ k: 'sfx', fn: 'playWhoosh', args: [isSpear ? 1120 : 1320, 0.22, 0.28] });
+      const col = [0.35, 0.98, 0.92];
+      this.room.emit({ k: 'sfx', fn: 'playWhoosh', args: [1320, 0.22, 0.28] });
       this.room.emit({ k: 'afterimage', role: this.role, x: this.x, y: 0, z: this.z, yaw: this.yaw, color: col, dur: 0.38 });
       this.room.emit({ k: 'afterimage', role: this.role, x: this.x + fx * 0.65, y: 0, z: this.z + fz * 0.65, yaw: this.yaw, color: col, dur: 0.30 });
       this.room.emit({ k: 'shockwave', x: this.x + fx * 0.5, y: 1.15, z: this.z + fz * 0.5, color: col, sR: 0.22, eR: 1.9, dur: 0.22, pitch: PI * 0.5, yaw: this.yaw, thick: false });

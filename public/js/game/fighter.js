@@ -394,12 +394,13 @@ class Fighter {
       }
       return false;
     }
-    const canDashCancel = (this.state === ST.DASH && this.stateT >= 0.18);
+    const isSpear = this.weapon === WEAPON.SPEAR;
+    // 流云剑：滑步后可取消衔接虚招「疾影虚刺」；惊魂枪：无滑步虚招衔接（惊魂枪滑步衔接蓄劲贯穿）
+    const canDashCancel = (!isSpear && this.state === ST.DASH && this.stateT >= 0.18);
     if (!this.canAct() && !canDashCancel) return false;
-    const isDashThrust = this.dashFeintTimer > 0;
+    const isDashThrust = (!isSpear && this.dashFeintTimer > 0);
     this.dashFeintTimer = 0;
     const m = this.startupMult();
-    const isSpear = this.weapon === WEAPON.SPEAR;
     const hitT = (isDashThrust ? 0.27 : (isSpear ? 0.24 : 0.25)) * m;
     this.faceTarget(opp, 1.0);
     // 惊魂枪 1 段后大幅增加衔接 2 段间隔，防止贴脸无脑连突刺压死
@@ -412,8 +413,8 @@ class Fighter {
     this.moveChainT = hitT + (isDashThrust ? 0.14 : (isSpear ? COMBAT.SPEAR_F1_CHAIN_GAP : 0.10));
     if (isDashThrust) {
       const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-      const col = isSpear ? [1.0, 0.56, 0.32] : [0.35, 0.98, 0.92];
-      sfx.playWhoosh(isSpear ? 1120 : 1320, 0.22, 0.28);
+      const col = [0.35, 0.98, 0.92];
+      sfx.playWhoosh(1320, 0.22, 0.28);
       spawnAfterimage(this, this.x, 0, this.z, this.yaw, col, 0.38);
       spawnAfterimage(this, this.x + fx * 0.65, 0, this.z + fz * 0.65, this.yaw, col, 0.30);
       addShockwave(this.x + fx * 0.5, 1.15, this.z + fz * 0.5, col, 0.22, 1.9, 0.22, PI * 0.5, this.yaw, false);

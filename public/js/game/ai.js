@@ -187,7 +187,7 @@ class WuxiaAI {
           }
           if (act === 'DASH_INTERRUPT') {
             if (ai.startDash(pl, 1.0, this.strafeDir * 0.2)) {
-              this.reactPending = { timer: 0.21, action: 'FEINT' };
+              this.reactPending = { timer: 0.20, action: (ai.weapon === WEAPON.SPEAR ? 'HEAVY' : 'FEINT') };
               return;
             }
           }
@@ -205,7 +205,7 @@ class WuxiaAI {
           if (act === 'DASH_BACK') {
             if (ai.startDash(pl, -0.95, this.strafeDir * 0.35)) return;
           }
-        } else if (act === 'FEINT' && ai.state === ST.DASH && ai.stateT >= 0.18) {
+        } else if (act === 'FEINT' && ai.weapon === WEAPON.SWORD && ai.state === ST.DASH && ai.stateT >= 0.18) {
           ai.startFeint(pl);
           return;
         } else if (act === 'HEAVY' && ai.weapon === WEAPON.SPEAR && ai.state === ST.DASH && ai.stateT >= 0.16) {
@@ -305,8 +305,13 @@ class WuxiaAI {
       // Swift whiff-punish right after successfully dodging Player's light attack (uses 疾影虚刺 at mid-range!)
       this.lastDodgedPlayerAttack = false;
       if (Math.random() < c.reactAcc) {
-        if (pl.isParrying() || (ai.dashFeintTimer > 0 && dist > 3.6)) ai.startFeint(pl);
-        else {
+        if (pl.isParrying() && dist < 3.6) {
+          ai.startFeint(pl);
+        } else if (ai.dashFeintTimer > 0 && dist > 3.6) {
+          // 流云剑滑步衔接虚招(疾影虚刺)，惊魂枪滑步衔接蓄劲(瞬发满蓄贯穿)
+          if (ai.weapon === WEAPON.SPEAR) ai.startHeavyPress(pl);
+          else ai.startFeint(pl);
+        } else {
           this.aiQiTargetHold = 0.14;
           ai.startHeavyPress(pl);
         }
@@ -328,10 +333,10 @@ class WuxiaAI {
         if (!isFlanker && enemies.length === 1 && this.difficulty !== 'easy' && dist > 5.8 && Math.random() < 0.14) {
           if (ai.startWeaponSwitch(pl)) return;
         }
-        // Mid/Long range: Dash -> 疾影虚刺 (or Spear instant full-charge 贯穿!) OR charged Sword-Qi / Spear Pierce!
+        // Mid/Long range: Sword Dash -> Feint (疾影虚刺) / Spear Dash -> Heavy (瞬发满蓄贯穿)!
         if (!isFlanker && dist < 8.5 && ai.canDash() && ai.dashCharges >= 2 && Math.random() < c.dashFeintGapChance) {
           if (ai.startDash(pl, 1.0, this.strafeDir * 0.15)) {
-            this.reactPending = { timer: 0.20, action: (ai.weapon === WEAPON.SPEAR && Math.random() < 0.6) ? 'HEAVY' : 'FEINT' };
+            this.reactPending = { timer: 0.20, action: (ai.weapon === WEAPON.SPEAR ? 'HEAVY' : 'FEINT') };
             return;
           }
         }

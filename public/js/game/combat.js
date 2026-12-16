@@ -166,9 +166,9 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
   const isFeintKind = (kind === 'FEINT' || kind === 'FEINT_X2' || kind === 'SPEAR_F2B' || kind === 'SPEAR_F2C');
   let reach;
   if (isFeintKind) {
-    reach = atk.isDashFeint
-      ? (isSpear ? COMBAT.SPEAR_FEINT_DASH_RANGE : COMBAT.FEINT_DASH_RANGE)
-      : (isSpear ? COMBAT.SPEAR_FEINT_RANGE : COMBAT.FEINT_RANGE);
+    reach = isSpear
+      ? COMBAT.SPEAR_FEINT_RANGE
+      : (atk.isDashFeint ? COMBAT.FEINT_DASH_RANGE : COMBAT.FEINT_RANGE);
   } else if (kind === 'HEAVY') {
     reach = (isSpear ? COMBAT.SPEAR_MELEE_RANGE : COMBAT.MELEE_RANGE) + 0.35;
   } else if (kind === 'SPEAR_SLAM') {
@@ -280,13 +280,11 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
       return;
     }
 
-    // 1D: Neutral Feint hits (Weapon-specific combos!)
-    const isDashThrust = atk.isDashFeint && kind === 'FEINT';
+    // 1D: Neutral Feint hits (Weapon-specific combos; only Sword has post-dash 疾影虚刺!)
+    const isDashThrust = !isSpear && atk.isDashFeint && kind === 'FEINT';
     let dmg, lbl, col, sc, stunDur, riftRoll = null;
     if (isSpear) {
-      if (isDashThrust) {
-        dmg = COMBAT.DMG_SPEAR_DASH_FEINT; lbl = '惊虹疾刺'; col = '#ffaa6b'; sc = 1.12; stunDur = 0.34; riftRoll = 0;
-      } else if (kind === 'SPEAR_F2B') {
+      if (kind === 'SPEAR_F2B') {
         dmg = COMBAT.DMG_SPEAR_FEINT_2_HITS[1]; lbl = '连突刺·二'; col = '#ffbe7a'; sc = 0.92; stunDur = 0.24;
       } else if (kind === 'SPEAR_F2C') {
         dmg = COMBAT.DMG_SPEAR_FEINT_2_HITS[2]; lbl = '连突刺·破!'; col = '#ff925c'; sc = 1.08; stunDur = 0.34; riftRoll = 0;
