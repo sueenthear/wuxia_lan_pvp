@@ -29,8 +29,31 @@ const net = {
   },
 
   connect() {
+    const params = new URLSearchParams(location.search || '');
+    const wantSolo = params.get('mode') === 'solo';
+    const isStaticHost = /(?:^|\.)(github\.io|pages\.dev|netlify\.app|vercel\.app|gitee\.io)$/i.test(location.hostname || '');
+
+    const switchToSoloTab = () => {
+      const tabSolo = document.getElementById('tabSolo');
+      const tabLan = document.getElementById('tabLan');
+      const panelSolo = document.getElementById('panelSolo');
+      const panelLan = document.getElementById('panelLan');
+      if (tabSolo && tabLan && panelSolo && panelLan) {
+        tabSolo.classList.add('active');
+        tabLan.classList.remove('active');
+        panelSolo.style.display = '';
+        panelLan.style.display = 'none';
+      }
+    };
+
     if (location.protocol === 'file:') {
       document.getElementById('lanConnText').textContent = '本地文件打开（请运行 start.bat 或 node server.js 启动局域网联机）';
+      switchToSoloTab();
+      return;
+    }
+    if (wantSolo || isStaticHost) {
+      document.getElementById('lanConnText').textContent = '静态网页单机模式（如需局域网双人联机，请克隆仓库运行 start.bat 或 node server.js）';
+      switchToSoloTab();
       return;
     }
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';

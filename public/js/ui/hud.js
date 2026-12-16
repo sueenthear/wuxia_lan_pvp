@@ -54,7 +54,7 @@ const dom = {
   skillDockName: document.getElementById('skillDockName')
 };
 
-// 高对比水墨武器剪影 SVG（大图标=当前手持，小图标=备用武器，绝不在角色背后挂载副武器模型）
+// 高对比水墨武器剪影 SVG（大图标=当前手持，小图标=备用武器；3D 角色背后同步斜挂未手持的备用武器）
 const WEAPON_SILHOUETTE_SVG = {
   sword: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path d="M55 9L45 11L21 35L25 39L49 15L55 9Z" fill="currentColor" opacity="0.96"/>

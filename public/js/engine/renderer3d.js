@@ -193,6 +193,83 @@ function drawFighterModel(f, ghostColor = null, ghostAlpha = 1.0, recordBlade = 
   }
   popMat();
 
+  // --- Back-Mounted Standby Weapon (未手持的备用武器斜挂于角色身后!) ---
+  pushMat();
+  m4Translate(curMat(), 0, 0.28, isP ? -0.185 : -0.215);
+  if (!isP) m4RotateX(curMat(), -0.14); // Clear wide bamboo hat brim cleanly
+  else m4RotateX(curMat(), -0.05);
+  if (f.weapon === WEAPON.SWORD) {
+    // Holding 流云剑 -> Carry 惊魂枪 diagonally on back (spearhead & crimson tassel peeking over right shoulder!)
+    m4RotateZ(curMat(), PI + 0.50);
+    // Dark-iron spear shaft
+    pushMat();
+    m4Translate(curMat(), 0, 0.08, 0);
+    drawPart(MESH.cyl, 0.048, 1.78, 0.048, [0.22, 0.16, 0.15], { spec: 0.72 });
+    popMat();
+    // Rear bronze counterweight butt-cap (枪镦)
+    pushMat();
+    m4Translate(curMat(), 0, 0.99, 0);
+    drawPart(MESH.taperCyl, 0.072, 0.18, 0.072, cTrim, { spec: 0.95, emissive: [0.10, 0.07, 0.02] });
+    popMat();
+    // Mid-shaft golden grip rings & back-strap clasp
+    pushMat();
+    m4Translate(curMat(), 0, 0.18, 0);
+    drawPart(MESH.cyl, 0.066, 0.09, 0.066, cTrim, { spec: 0.95 });
+    m4Translate(curMat(), 0, -0.46, 0);
+    drawPart(MESH.cyl, 0.066, 0.09, 0.066, cTrim, { spec: 0.95 });
+    popMat();
+    // Golden collar + vivid Crimson Silk Spear Tassel (烈焰红缨)
+    pushMat();
+    m4Translate(curMat(), 0, -0.82, 0);
+    drawPart(MESH.sphere, 0.098, 0.098, 0.098, cTrim, { spec: 1.0, emissive: [0.20, 0.12, 0.03] });
+    m4Translate(curMat(), 0, 0.14, 0);
+    drawPart(MESH.taperCyl, 0.155, 0.25, 0.155, [0.96, 0.18, 0.18], {
+      emissive: ghostColor ? [0, 0, 0] : [0.40, 0.05, 0.05]
+    });
+    popMat();
+    // Gleaming Leaf Spearhead peeking proudly over right shoulder
+    pushMat();
+    m4Translate(curMat(), 0, -1.12, 0);
+    drawPart(MESH.blade, 0.148, 0.58, 0.038, [0.92, 0.96, 1.0], {
+      spec: 1.5,
+      emissive: ghostColor ? [0, 0, 0] : [0.10, 0.10, 0.14]
+    });
+    popMat();
+  } else {
+    // Holding 惊魂枪 -> Carry sheathed 流云剑 diagonally on back (hilt & tassel peeking over right shoulder!)
+    m4RotateZ(curMat(), 0.56);
+    // Hilt, Pommel & Fluttering Tassel (剑柄与剑穗)
+    pushMat();
+    m4Translate(curMat(), 0, 0.58, 0);
+    drawPart(MESH.cyl, 0.036, 0.24, 0.036, [0.18, 0.12, 0.10]);
+    m4Translate(curMat(), 0, 0.14, 0);
+    drawPart(MESH.sphere, 0.068, 0.068, 0.068, cTrim, { spec: 0.9 });
+    m4Translate(curMat(), 0, 0.10, 0);
+    drawPart(MESH.taperCyl, 0.042, 0.18, 0.042, isP ? [0.32, 0.92, 0.85] : [0.88, 0.22, 0.2], {
+      emissive: ghostColor ? [0, 0, 0] : (isP ? [0.08, 0.25, 0.24] : [0.22, 0.04, 0.04])
+    });
+    popMat();
+    // Ornate Jian Crossguard (剑格)
+    pushMat();
+    m4Translate(curMat(), 0, 0.44, 0);
+    drawPart(MESH.box, 0.24, 0.048, 0.07, cTrim, { spec: 0.9, emissive: [0.16, 0.12, 0.04] });
+    popMat();
+    // Lacquered Wuxia Scabbard (青霜/玄红剑鞘) with golden fittings
+    const scabbardCol = isP ? [0.11, 0.26, 0.30] : [0.24, 0.09, 0.11];
+    pushMat();
+    m4Translate(curMat(), 0, -0.24, 0);
+    drawPart(MESH.box, 0.092, 1.32, 0.044, scabbardCol, { spec: 0.65 });
+    popMat();
+    // Scabbard throat, suspension ring & golden chape (鞘口/璏/鞘尾)
+    for (const fy of [0.38, -0.12, -0.88]) {
+      pushMat();
+      m4Translate(curMat(), 0, fy, 0);
+      drawPart(MESH.box, 0.106, fy === -0.88 ? 0.12 : 0.055, 0.056, cTrim, { spec: 0.95 });
+      popMat();
+    }
+  }
+  popMat(); // End Back-Mounted Standby Weapon
+
   // Head & Iconic Wuxia Headgear
   pushMat();
   m4Translate(curMat(), 0, 0.54, 0);
