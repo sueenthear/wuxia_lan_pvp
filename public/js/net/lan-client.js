@@ -311,6 +311,7 @@ const net = {
     aiBrains = [aiBrain];
     camState.targetLocked = true;
     camState.lockedEnemyIdx = 0;
+    camState.deathAnchor = null;
     camState.zoomDist = 6.2;
     camState.currentZoom = 6.2;
     setMouseLock(false);
@@ -348,6 +349,7 @@ const net = {
   returnToLobby(notice = '') {
     this.active = false;
     this.holdingHeavyLocal = false;
+    camState.deathAnchor = null;
     setMouseLock(false);
     sfx.stopChargeHum();
     game.mode = 'title';
@@ -493,6 +495,7 @@ const net = {
   handleOnlineEnd(msg) {
     if (game.mode === 'ended') return;
     game.mode = 'ended';
+    setMouseLock(false);
     sfx.stopChargeHum();
     const won = (msg.winner === this.role);
     addCalligraphy(won ? '胜 负 已 分' : '饮 恨 败 北', won ? '剑意通玄 · 力压劲敌' : '技差一筹 · 卷土重来', won ? '#ffe38d' : '#ff6b5c', true);

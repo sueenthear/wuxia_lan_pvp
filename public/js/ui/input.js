@@ -97,7 +97,7 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
 
 window.addEventListener('mousemove', (e) => {
-  if (game.mode !== 'playing') return;
+  if (game.mode !== 'playing' || getMe().state === ST.DEAD) return;
   if (!camState.targetLocked && (camState.pointerLocked || camState.mouseLocked)) {
     const mx = clamp(e.movementX || 0, -120, 120);
     const my = clamp(e.movementY || 0, -120, 120);
@@ -107,7 +107,7 @@ window.addEventListener('mousemove', (e) => {
 });
 
 window.addEventListener('wheel', (e) => {
-  if (game.mode !== 'playing') return;
+  if (game.mode !== 'playing' || getMe().state === ST.DEAD) return;
   e.preventDefault();
   const dir = Math.sign(e.deltaY);
   if (dir !== 0) {

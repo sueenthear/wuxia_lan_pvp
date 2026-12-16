@@ -6,15 +6,48 @@
 
 function updateCamera(dt) {
   let targetPos, targetLook, targetFov = 50;
+  let isDeathOverhead = false;
 
   camState.currentZoom = lerp(camState.currentZoom, camState.zoomDist, Math.min(1, dt * 10));
   const zoomScale = camState.currentZoom / 6.2;
+  const localMe = getMe();
+  const meDead = (localMe && localMe.state === ST.DEAD);
 
   if (game.mode === 'title') {
+    camState.deathAnchor = null;
     const a = game.time * 0.18;
     targetPos = [Math.sin(a) * 10.5, 3.6 + Math.sin(a * 0.7) * 0.4, Math.cos(a) * 10.5];
     targetLook = [0, 1.35, 0];
     targetFov = 46;
+  } else if (meDead || (game.mode === 'ended' && game.camExecTimer <= 0)) {
+    // 死亡/结算：立刻取消任何环绕并锁定固定水平朝向，平滑拉高至稳定俯瞰视角（绝不打转）
+    isDeathOverhead = true;
+    if (meDead) game.camExecTimer = 0;
+    if (!camState.deathAnchor) {
+      const op = getOpp();
+      const fx = meDead ? localMe.x : lerp(localMe.x, op.x, 0.5);
+      const fz = meDead ? localMe.z : lerp(localMe.z, op.z, 0.5);
+      let dx = game.camPos[0] - fx;
+      let dz = game.camPos[2] - fz;
+      const dLen = Math.hypot(dx, dz);
+      if (dLen > 0.25) {
+        dx /= dLen;
+        dz /= dLen;
+      } else {
+        const yw = localMe ? localMe.yaw : 0;
+        dx = -Math.sin(yw);
+        dz = -Math.cos(yw);
+      }
+      camState.deathAnchor = { x: fx, z: fz, dirX: dx, dirZ: dz };
+    }
+    const anc = camState.deathAnchor;
+    targetPos = [
+      anc.x + anc.dirX * 6.2,
+      12.8,
+      anc.z + anc.dirZ * 6.2
+    ];
+    targetLook = [anc.x, 0.65, anc.z];
+    targetFov = 48;
   } else if (game.camExecTimer > 0 && game.execActor && game.execTarget) {
     game.camExecTimer -= dt;
     const t = 1.0 - clamp(game.camExecTimer / 1.65, 0, 1);
@@ -82,9 +115,11 @@ function updateCamera(dt) {
     else targetFov = 50;
   }
 
-  const sm = !camState.targetLocked && game.mode === 'playing' && game.camExecTimer <= 0
-    ? Math.min(1, dt * 16.5) // Ultra-responsive action-cam follow when flicking mouse!
-    : Math.min(1, dt * 7.5);
+  const sm = isDeathOverhead
+    ? Math.min(1, dt * 3.8) // Smooth pull-up into completely locked overhead view!
+    : (!camState.targetLocked && game.mode === 'playing' && game.camExecTimer <= 0
+      ? Math.min(1, dt * 16.5) // Ultra-responsive action-cam follow when flicking mouse!
+      : Math.min(1, dt * 7.5));
   for (let i = 0; i < 3; i++) {
     game.camPos[i] = lerp(game.camPos[i], targetPos[i], sm);
     game.camTarget[i] = lerp(game.camTarget[i], targetLook[i], sm);

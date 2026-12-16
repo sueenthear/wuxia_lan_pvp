@@ -13,7 +13,8 @@ const camState = {
   zoomDist: 6.2,           // Scroll-wheel target distance (3.4 .. 11.8)
   currentZoom: 6.2,        // Smoothly lerped camera distance
   lockedEnemyIdx: 0,       // Active locked enemy index (for 1v3 三英战吕布)
-  sensitivity: 0.0026
+  sensitivity: 0.0026,
+  deathAnchor: null        // Frozen overhead camera anchor on death / match end
 };
 
 const MODE_DESCS = {
@@ -158,6 +159,7 @@ const game = {
     this.letterbox = 0;
     camState.targetLocked = true;
     camState.lockedEnemyIdx = 0;
+    camState.deathAnchor = null;
     setMouseLock(false);
 
     player.setSkill(this.selectedSkill);
@@ -318,6 +320,7 @@ const game = {
     this.hitStop = 0;
     this.timeScale = 1.0;
     this.camExecTimer = 0;
+    camState.deathAnchor = null;
     document.getElementById('pauseOverlay').classList.add('hidden');
     document.getElementById('resultOverlay').classList.add('hidden');
     document.getElementById('hud').classList.remove('visible');
