@@ -590,8 +590,14 @@ const tutorial = {
     this.lastPz = p.z;
 
     // Gentle QoL aids in tutorial so players NEVER wait on long CDs or accidentally die!
-    if (p.dashCharges < COMBAT.DASH_MAX_CHARGES) {
-      p.dashRecharge = Math.max(0, p.dashRecharge - dt * 2.5);
+    if (p.dashCharges < COMBAT.DASH_MAX_CHARGES && p.dashRecharge > 0) {
+      p.dashRecharge -= dt * 2.5;
+      while (p.dashRecharge <= 0 && p.dashCharges < COMBAT.DASH_MAX_CHARGES) {
+        p.dashCharges++;
+        p.dashRecharge = p.dashCharges < COMBAT.DASH_MAX_CHARGES
+          ? p.dashRecharge + COMBAT.DASH_RECHARGE_TIME
+          : 0;
+      }
     }
     if (step.id !== 'skill_heal' && p.hp < p.maxHp * 0.65) {
       p.hp = Math.min(p.maxHp, p.hp + 260 * dt);
