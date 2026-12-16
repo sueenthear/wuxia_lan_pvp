@@ -113,6 +113,7 @@ window.addEventListener('wheel', (e) => {
   if (dir !== 0) {
     camState.zoomDist = clamp(camState.zoomDist + dir * 0.58, 3.4, 11.8);
     updateCamModeHUD();
+    if (typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('zoom');
   }
 }, { passive: false });
 
@@ -200,6 +201,11 @@ window.addEventListener('keydown', (e) => {
     if (player.startFeint(targetOpp)) noteAllAIs('feint');
   } else if (code === 'KeyK') {
     if (player.startHeavyPress(targetOpp)) noteAllAIs('heavy');
+  } else if (code === 'KeyC') {
+    // Keyboard fallback to adjust camera zoom (handy for trackpads in Tutorial Step 1!)
+    camState.zoomDist = camState.zoomDist > 7.2 ? 5.6 : 7.8;
+    updateCamModeHUD();
+    if (typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('zoom');
   }
 });
 
@@ -214,7 +220,7 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('mousedown', (e) => {
   if (game.mode !== 'playing') return;
-  if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('input') || e.target.closest('select'))) return;
+  if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('input') || e.target.closest('select') || e.target.closest('#tutorialPanel') || e.target.closest('#tutorialDrawer'))) return;
   sfx.init();
   if (e.button === 1) {
     e.preventDefault();
@@ -371,6 +377,20 @@ document.getElementById('btnStart').addEventListener('click', () => {
   net.active = false;
   game.startMatch();
 });
+const btnStartTutorial = document.getElementById('btnStartTutorial');
+if (btnStartTutorial) {
+  btnStartTutorial.addEventListener('click', () => game.startTutorial(0));
+}
+const btnTutPrev = document.getElementById('btnTutPrev');
+if (btnTutPrev) btnTutPrev.addEventListener('click', (e) => { e.currentTarget.blur(); tutorial.prevStep(); });
+const btnTutNext = document.getElementById('btnTutNext');
+if (btnTutNext) btnTutNext.addEventListener('click', (e) => { e.currentTarget.blur(); tutorial.nextStep(true); });
+const btnTutReset = document.getElementById('btnTutReset');
+if (btnTutReset) btnTutReset.addEventListener('click', (e) => { e.currentTarget.blur(); tutorial.loadStep(tutorial.stepIdx, true); });
+const btnTutList = document.getElementById('btnTutList');
+if (btnTutList) btnTutList.addEventListener('click', (e) => { e.currentTarget.blur(); tutorial.toggleDrawer(); });
+const btnTutDrawerClose = document.getElementById('btnTutDrawerClose');
+if (btnTutDrawerClose) btnTutDrawerClose.addEventListener('click', (e) => { e.currentTarget.blur(); tutorial.toggleDrawer(false); });
 document.getElementById('btnFullscreen').addEventListener('click', (e) => { e.currentTarget.blur(); toggleFullscreen(); });
 document.getElementById('btnResume').addEventListener('click', (e) => { e.currentTarget.blur(); game.togglePause(); });
 document.getElementById('btnPause').addEventListener('click', (e) => { e.currentTarget.blur(); game.togglePause(); });

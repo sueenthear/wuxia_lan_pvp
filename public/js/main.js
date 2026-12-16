@@ -142,9 +142,13 @@ function frame(now) {
       }
       game.updateSquadRoles(simDt);
       const activeOpp = getActiveTarget();
-      for (let i = 0; i < enemies.length; i++) {
-        if (enemies[i].state !== ST.DEAD && aiBrains[i]) {
-          aiBrains[i].update(enemies[i], player, simDt);
+      if (game.soloMode === 'tutorial' && typeof tutorial !== 'undefined' && tutorial.active) {
+        tutorial.update(simDt);
+      } else {
+        for (let i = 0; i < enemies.length; i++) {
+          if (enemies[i].state !== ST.DEAD && aiBrains[i]) {
+            aiBrains[i].update(enemies[i], player, simDt);
+          }
         }
       }
       updateFighter(player, activeOpp, simDt);
@@ -197,6 +201,7 @@ window.__WUXIA__ = {
   get enemies() { return enemies; },
   get aiBrains() { return aiBrains; },
   aiBrain, swordQis, poisonDarts, waterRipples, COMBAT, ST, WEAPON, SKILLS, MAPS, net, camState,
+  tutorial, TUTORIAL_STEPS,
   getMe, getOpp, getActiveTarget, getLivingEnemies,
   toggleFullscreen, setMouseLock, toggleTargetLock, cycleLockedEnemy
 };

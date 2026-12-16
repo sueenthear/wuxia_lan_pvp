@@ -168,13 +168,14 @@ class Fighter {
     // 4. 归墟影：CD 70s，虚化无敌 3s，僵直/受击/破定跪地状态下均可强行脱身！
     if (sid === 'void_phase') {
       if (this.skillCd > 0) return false;
+      const fromStagger = (this.state === ST.STAGGER || this.state === ST.HITSTUN || this.state === ST.BROKEN_KNEEL);
       this.holdingHeavy = false;
       this.chargeTime = 0;
       this.qiTierChimed = 0;
       if (this.isPlayer) sfx.stopChargeHum();
       this.voidPhaseTimer = COMBAT.SKILL_VOID_DURATION;
       this.skillCd = COMBAT.SKILL_VOID_CD;
-      if (this.state === ST.STAGGER || this.state === ST.HITSTUN || this.state === ST.BROKEN_KNEEL || this.state === ST.HEAVY_CHARGE) {
+      if (fromStagger || this.state === ST.HEAVY_CHARGE) {
         this.setState(ST.IDLE);
       }
       sfx.playSkillVoid();
@@ -182,6 +183,9 @@ class Fighter {
       addDynLight(this.x, 1.35, this.z, [0.72, 0.42, 1.0], 9.0, 0.48);
       spawnParticles({ x: this.x, y: 1.1, z: this.z, count: 34, color: [0.76, 0.48, 1.0], minSpd: 2.5, maxSpd: 9, type: 0 });
       addCalligraphy('归墟影 · 虚化！', '3秒无敌虚化 · 免疫一切伤害与僵直', '#c99bff', false);
+      if (this.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+        tutorial.onEvent('void_used', { fromStagger });
+      }
       return true;
     }
 
@@ -202,6 +206,9 @@ class Fighter {
       addDynLight(this.x, 1.3, this.z, [0.55, 1.0, 0.72], 7.5, 0.42);
       spawnParticles({ x: this.x, y: 0.7, z: this.z, count: 28, color: [0.55, 1.0, 0.72], vy: 4.0, minSpd: 1.2, maxSpd: 4.5, gravity: -2.0, type: 0 });
       addFloatingText(this.x, 2.38, this.z, `+${healAmt} 金创药 (剩${this.skillUsesLeft}次)`, '#7fffa8', 1.15);
+      if (this.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+        tutorial.onEvent('heal_used');
+      }
       return true;
     }
 
@@ -662,6 +669,9 @@ class Fighter {
       vx: -vx * 2.5, vz: -vz * 2.5, minSpd: 0.8, maxSpd: 3.2, gravity: 0.2,
       minSize: 0.14, maxSize: 0.26, minLife: 0.22, maxLife: 0.38, type: 0
     });
+    if (this.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+      tutorial.onEvent('dash', { cancelledCharge: !!cancelledHeavy });
+    }
     return true;
   }
 
@@ -749,6 +759,7 @@ class Fighter {
       });
       if (!this.isPlayer) {
         addCalligraphy('敌方破定！', '十秒内按 [F] 发动破击处决！', '#ff7c63', true);
+        if (typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('enemy_stance_broken');
       } else {
         addCalligraphy('定力崩溃！', '十秒后定力复原 · 谨防敌方破击！', '#ff6454', true);
       }
@@ -762,14 +773,16 @@ class Fighter {
     if (this.isVoidPhased()) {
       addFloatingText(this.x, 2.32, this.z, '虚化免疫!', '#cfa2ff', 1.0);
       spawnParticles({ x: this.x, y: 1.2, z: this.z, count: 10, color: [0.76, 0.48, 1.0], minSpd: 1.5, maxSpd: 5, type: 0 });
+      if (this.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('void_immune');
       return;
     }
     const wasCharging = (this.state === ST.HEAVY_CHARGE) && !opts.noInterrupt;
+    const isTutorialImmortal = (!net.active && game.soloMode === 'tutorial');
     const isInfiniteDummy = (!net.active && !this.isPlayer && game.soloMode === 'dummy');
-    if (isInfiniteDummy) {
-      // 演武木桩无限血量：实时显示受创掉血与伤害数字，但绝不死亡并在停手后自动回满
+    if (isInfiniteDummy || isTutorialImmortal) {
+      // 演武木桩与武学引导均不死：实时显示掉血与数字反馈，保底留 1 血防卡关
       this.hp = Math.max(1, this.hp - dmg);
-      this.dummyRegenDelay = 1.6;
+      if (isInfiniteDummy) this.dummyRegenDelay = 1.6;
     } else {
       this.hp = Math.max(0, this.hp - dmg);
     }
@@ -777,7 +790,7 @@ class Fighter {
     if (attacker && attacker.isPlayer) matchStats.totalDmg += dmg;
     const txt = label ? `-${dmg} ${label}` : `-${dmg}`;
     addFloatingText(this.x + rand(-0.3, 0.3), 2.0 + rand(-0.1, 0.2), this.z, txt, color, scale);
-    if (!isInfiniteDummy && this.hp <= 0) {
+    if (!isInfiniteDummy && !isTutorialImmortal && this.hp <= 0) {
       this.hp = 0;
       this.setState(ST.DEAD, 99);
       if (this.isPlayer) game.endMatch('lose');
@@ -792,6 +805,9 @@ class Fighter {
       addFloatingText(this.x, 2.42, this.z, '打断蓄力!', '#ff8a65', 1.12);
       addShockwave(this.x, 1.2, this.z, [1.0, 0.48, 0.26], 0.2, 2.6, 0.26, 0, 0, false);
       spawnParticles({ x: this.x, y: 1.25, z: this.z, count: 18, color: [1.0, 0.62, 0.3], minSpd: 2.5, maxSpd: 8, type: 1 });
+      if (!this.isPlayer && attacker && attacker.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+        tutorial.onEvent('interrupt_charge');
+      }
     }
   }
 

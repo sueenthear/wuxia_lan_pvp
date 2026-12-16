@@ -145,10 +145,20 @@ const game = {
     if (sorted[2]) sorted[2].squadRole = 'FLANK_R';
   },
 
+  startTutorial(stepIndex = 0) {
+    net.active = false;
+    const prevDiff = aiBrain.difficulty;
+    aiBrain.difficulty = 'tutorial';
+    this.startMatch();
+    aiBrain.difficulty = prevDiff === 'tutorial' ? 'normal' : prevDiff;
+    if (stepIndex > 0 && typeof tutorial !== 'undefined') tutorial.loadStep(stepIndex, true);
+  },
+
   startMatch() {
     sfx.init();
     this.mode = 'playing';
     this.soloMode = aiBrain.difficulty;
+    if (typeof tutorial !== 'undefined' && this.soloMode !== 'tutorial') tutorial.stop();
     this.seaTrial = 1;
     this.seaTrialPending = 0;
     this.squadRoleTimer = 0;
@@ -208,6 +218,12 @@ const game = {
       this.applyEnemySpec(enemy, { name: '断岳', title: '无影绝剑 · 一击必杀', maxHp: 980, diff: 'master', x: 0.35, z: 3.4 }, aiBrains[0]);
       camState.zoomDist = 6.2;
       camState.currentZoom = 6.2;
+    } else if (this.soloMode === 'tutorial') {
+      enemies = [enemy];
+      aiBrains = [aiBrain];
+      camState.zoomDist = 6.0;
+      camState.currentZoom = 6.0;
+      if (typeof tutorial !== 'undefined') tutorial.start(0);
     } else {
       enemies = [enemy];
       aiBrains = [aiBrain];
@@ -238,6 +254,8 @@ const game = {
       addCalligraphy('片叶不沾身！', `${getMapCfg(this.mapId).name} · 一血无伤试炼`, '#ff7b7b', true);
     } else if (this.soloMode === 'dummy') {
       addCalligraphy('演武木桩！', `${getMapCfg(this.mapId).name} · 无限血量木桩 · 自由演练双武器与 E 秘技`, '#ffe498', false);
+    } else if (this.soloMode === 'tutorial') {
+      addCalligraphy('武学引导 · 演武开启！', '跟随左侧指引逐步演练全部 24 项招式与三才克制', '#ffe69b', false);
     } else {
       addCalligraphy('拔剑对弈！', `${getMapCfg(this.mapId).name} · 以招破招 · 破定绝杀`, '#ffe498', false);
     }
@@ -313,6 +331,7 @@ const game = {
   },
 
   returnToMainMenu() {
+    if (typeof tutorial !== 'undefined') tutorial.stop();
     setMouseLock(false);
     sfx.stopChargeHum();
     this.seaTrialPending = 0;
@@ -359,8 +378,8 @@ const game = {
     this.timeScale = 0.35;
     this.timeScaleRestore = 1.4;
 
-    const winTitle = this.soloMode === 'luBu3' ? '三 英 伏 诛' : (this.soloMode === 'seaGod9' ? '海 神 登 顶' : (this.soloMode === 'oneHit' ? '片 叶 不 沾' : '胜 负 已 分'));
-    const winSub = this.soloMode === 'luBu3' ? '以一敌三 · 独步天下！' : (this.soloMode === 'seaGod9' ? '九考圆满 · 剑压沧溟！' : (this.soloMode === 'oneHit' ? '无伤破敌 · 绝代剑仙！' : '剑意通玄 · 斩破断岳'));
+    const winTitle = this.soloMode === 'tutorial' ? '武 学 通 明' : (this.soloMode === 'luBu3' ? '三 英 伏 诛' : (this.soloMode === 'seaGod9' ? '海 神 登 顶' : (this.soloMode === 'oneHit' ? '片 叶 不 沾' : '胜 负 已 分')));
+    const winSub = this.soloMode === 'tutorial' ? '24 项招式、双兵克制与四大秘技全数演练圆满！' : (this.soloMode === 'luBu3' ? '以一敌三 · 独步天下！' : (this.soloMode === 'seaGod9' ? '九考圆满 · 剑压沧溟！' : (this.soloMode === 'oneHit' ? '无伤破敌 · 绝代剑仙！' : '剑意通玄 · 斩破断岳')));
     const loseSub = this.soloMode === 'seaGod9' ? `止步于海神九考第 ${this.seaTrial} 考 · 重整旗鼓再战` : (this.soloMode === 'oneHit' ? '一剑失慎 · 片叶沾身' : '技差一筹 · 卷土重来');
     addCalligraphy(outcome === 'win' ? winTitle : '饮 恨 败 北', outcome === 'win' ? winSub : loseSub, outcome === 'win' ? '#ffe38d' : '#ff6b5c', true);
 

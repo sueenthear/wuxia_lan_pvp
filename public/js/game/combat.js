@@ -81,6 +81,7 @@ function resolveSkillQiBreak(atk, def) {
   def.takeDamage(COMBAT.SKILL_QIBREAK_DMG, atk, '破气斩!', '#72f2ff', 1.28);
   const broke = def.loseStance(1, '破气斩破定');
   if (!broke && def.state !== ST.DEAD) def.setState(ST.HITSTUN, 0.44);
+  if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('qibreak_hit');
 }
 
 function spawnSwordQi(owner, opp) {
@@ -182,6 +183,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
   if (def.isVoidPhased()) {
     addFloatingText(def.x, 2.32, def.z, '归墟虚化!', '#cfa2ff', 1.0);
     spawnParticles({ x: def.x, y: 1.2, z: def.z, count: 12, color: [0.76, 0.48, 1.0], minSpd: 2, maxSpd: 6, type: 0 });
+    if (def.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('void_immune');
     return;
   }
   if (def.invuln > 0) {
@@ -255,6 +257,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
           );
           spawnAfterimage(atk, pt.x, 0.12 * Math.sin(f * PI), pt.z, atk.yaw, [0.35, 0.98, 0.9], 0.42);
         }
+        if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('sword_wrap_start');
       }
       return 'WRAPPED';
     }
@@ -328,6 +331,11 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     if (!isSpearMultiThrust && (def.state === ST.IDLE || def.state === ST.HITSTUN)) {
       def.setState(ST.HITSTUN, stunDur);
     }
+    if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+      if (isDashThrust) tutorial.onEvent('sword_dash_feint_hit');
+      else if (isSpear) tutorial.onEvent('spear_feint_hit', { step: isSpearMultiThrust ? 2 : 1 });
+      else tutorial.onEvent('sword_feint_hit', { step: kind === 'FEINT_X2' ? 3 : atk.feintStep });
+    }
     return;
   }
 
@@ -345,6 +353,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     if (def.state !== ST.BROKEN_KNEEL && def.state !== ST.DEAD) {
       def.setState(ST.HITSTUN, 0.62);
     }
+    if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('spear_vault_hit');
     return;
   }
 
@@ -371,6 +380,9 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
         addCalligraphy('招架 · 穿身卸力！', '惊魂枪穿行至敌后 · 立即回身反击！', '#ffe29c', false);
       } else {
         addCalligraphy('招架成功！', '蓄劲震僵 · 触发反击窗口！', '#fff2c4', false);
+      }
+      if (def.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+        tutorial.onEvent('parry_melee', { weapon: def.weapon });
       }
       return;
     }
@@ -411,6 +423,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
       def.takeDamage(dmg, atk, '破虚1.5×!', '#ff9d47', 1.32);
       const broke = def.loseStance(1, '虚招被蓄劲克制');
       if (!broke && def.state !== ST.DEAD) def.setState(ST.HITSTUN, 0.50);
+      if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('heavy_beats_feint');
       return;
     }
 
@@ -424,6 +437,9 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     def.vx = toX * 5.2; def.vz = toZ * 5.2;
     def.takeDamage(baseHeavy, atk, isSpear ? '惊魂横斩' : '蓄劲', '#ffd07d', 1.1);
     if (def.state === ST.IDLE || def.state === ST.STAGGER) def.setState(ST.HITSTUN, 0.38);
+    if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+      tutorial.onEvent(isSpear ? 'spear_heavy_hit' : 'sword_heavy_hit');
+    }
     return;
   }
 
@@ -442,6 +458,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     def.takeDamage(COMBAT.DMG_COUNTER, atk, isSpear ? '穿身回马刺!' : '反击重创!', '#fff5cf', 1.36);
     grantCounterRewards(atk, alreadyRewarded, '气势如虹!');
     if (def.state !== ST.BROKEN_KNEEL && def.state !== ST.DEAD) def.setState(ST.HITSTUN, 0.58);
+    if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('counter_hit', { weapon: atk.weapon });
     return 'REWARDED';
   }
 
@@ -458,6 +475,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     def.takeDamage(COMBAT.DMG_THRUST, atk, '惊鸿突刺!', '#8ef7ff', 1.4);
     grantCounterRewards(atk, alreadyRewarded, '破气乘势!');
     if (def.state !== ST.BROKEN_KNEEL && def.state !== ST.DEAD) def.setState(ST.HITSTUN, 0.62);
+    if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('thrust_hit');
     return 'REWARDED';
   }
 
@@ -475,6 +493,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     def.takeDamage(COMBAT.DMG_SPEAR_SLAM, atk, '惊魂坠月砸!', '#ffbe6b', 1.44);
     grantCounterRewards(atk, alreadyRewarded, '震岳破气!');
     if (def.state !== ST.BROKEN_KNEEL && def.state !== ST.DEAD) def.setState(ST.HITSTUN, 0.68);
+    if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('spear_slam_hit');
     return 'REWARDED';
   }
 
@@ -498,6 +517,9 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     def.takeDamage(dmg, atk, lbl, '#7fffe8', isX2 ? 1.3 : 1.05);
     if (def.state !== ST.BROKEN_KNEEL && def.state !== ST.DEAD) {
       def.setState(ST.HITSTUN, isX2 ? 0.55 : 0.62);
+    }
+    if ((kind === 'C3' || isX2) && atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+      tutorial.onEvent('sword_wrap_c3');
     }
   }
 }
@@ -576,6 +598,9 @@ function resolveSpearPierceHit(atk, def) {
     ? (atk.pierceInstant ? '瞬发满蓄贯穿!' : '满蓄贯穿!')
     : (beatFeint ? '贯穿破虚1.5×!' : '惊魂贯穿');
   def.takeDamage(dmg, atk, lbl, isFull ? '#ffe066' : '#ff9f54', isFull ? 1.46 : 1.22);
+  if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+    tutorial.onEvent('spear_pierce_hit', { instant: !!atk.pierceInstant, full: !!isFull });
+  }
   if (beatFeint) {
     if (atk.isPlayer) matchStats.doubles++;
     const broke = def.loseStance(1, '虚招被贯穿破防');

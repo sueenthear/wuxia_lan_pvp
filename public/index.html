@@ -169,11 +169,39 @@
   <button class="util-btn" id="btnRestart">返回主界面</button>
 </div>
 
+<!-- v7.0 Interactive Martial-Arts Guided Tutorial Panel & 24-Step Drawer -->
+<div class="tutorial-panel" id="tutorialPanel" style="display:none;">
+  <div class="tut-head">
+    <span class="tut-chapter" id="tutChapter">第一章 · 基础身法</span>
+    <span class="tut-progress" id="tutProgress">1 / 24</span>
+  </div>
+  <div class="tut-bar"><div class="tut-bar-fill" id="tutBarFill"></div></div>
+  <div class="tut-title" id="tutTitle">移动与视角掌控</div>
+  <div class="tut-keys" id="tutKeys"></div>
+  <div class="tut-tip" id="tutTip"></div>
+  <div class="tut-goals" id="tutGoals"></div>
+  <div class="tut-live-hint" id="tutLiveHint" style="display:none;"></div>
+  <div class="tut-actions">
+    <button class="tut-btn" id="btnTutPrev">上一项</button>
+    <button class="tut-btn" id="btnTutReset">重练</button>
+    <button class="tut-btn accent" id="btnTutList">目录 (24)</button>
+    <button class="tut-btn" id="btnTutNext">跳过</button>
+  </div>
+</div>
+
+<div class="tutorial-drawer" id="tutorialDrawer">
+  <div class="tut-drawer-head">
+    <span>武学引导目录 · 6 章 24 项</span>
+    <button class="tut-btn" id="btnTutDrawerClose" style="padding:2px 8px;">收起</button>
+  </div>
+  <div class="tut-drawer-list" id="tutDrawerList"></div>
+</div>
+
 <!-- Start Screen Overlay (LAN 2P Lobby + Solo Warmup) -->
 <div class="overlay" id="startOverlay">
   <div class="scroll-card" style="width:min(760px, 95vw); padding:18px 26px 16px;">
     <div class="game-title" style="font-size:clamp(30px,4.6vw,44px);">剑影无双</div>
-    <div class="game-subtitle" style="margin-bottom:10px;">四境武侠 · 3D双兵秘技对弈 v6.2</div>
+    <div class="game-subtitle" style="margin-bottom:10px;">四境武侠 · 3D双兵秘技对弈 v7.0</div>
 
     <div class="mode-tabs">
       <button class="mode-tab active" id="tabLan">局域网双人联机 (1v1)</button>
@@ -312,7 +340,10 @@
         <button class="diff-btn challenge" data-diff="oneHit">片叶不沾身 (1血)</button>
       </div>
       <div class="mode-desc" id="modeDescText">江湖豪杰：全面攻防博弈，AI 会滑步闪避轻击、打断蓄力并拉扯走位。</div>
-      <button class="primary-btn" id="btnStart">拔剑开战</button>
+      <div class="start-actions">
+        <button class="primary-btn" id="btnStart">拔剑开战</button>
+        <button class="tutorial-start-btn" id="btnStartTutorial">武学引导 · 24招教学</button>
+      </div>
     </div>
 
     <div class="hint-foot">Q=切换流云剑/惊魂枪 · E=施展自选秘技 · 左键=虚招 · 右键=蓄劲(1.5×破虚)/剑气/枪贯穿 · 空格=招架 · Shift=滑步 · F=破击 · Alt=锁鼠 · 中键=自由视角 · F11=全屏</div>
@@ -372,10 +403,11 @@
 <script src="js/engine/webgl-assets.js"></script>
 <script src="js/engine/vfx.js"></script>
 
-<!-- 核心武侠角色、三才克制、AI 与对局模拟 -->
+<!-- 核心武侠角色、三才克制、AI、武学引导与对局模拟 -->
 <script src="js/game/fighter.js"></script>
 <script src="js/game/combat.js"></script>
 <script src="js/game/ai.js"></script>
+<script src="js/game/tutorial.js"></script>
 <script src="js/game/game-state.js"></script>
 <script src="js/game/simulation.js"></script>
 

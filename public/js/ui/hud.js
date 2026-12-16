@@ -124,8 +124,10 @@ function updateHUD() {
 
   const syncFighter = (f, isMeSide, hpTxt, hpFill, hpTrail, pips, pipRow, bBar, bFill, bTxt, dashPips, dashMeta, tagsEl, weaponBadge) => {
     const maxH = f.maxHp || COMBAT.MAX_HP;
-    const isInfDummy = (!net.active && !f.isPlayer && game.soloMode === 'dummy');
-    hpTxt.textContent = isInfDummy ? '∞ / ∞ (演武木桩)' : `${Math.ceil(f.hp)} / ${maxH}`;
+    const isInfDummy = (!net.active && !f.isPlayer && (game.soloMode === 'dummy' || game.soloMode === 'tutorial'));
+    hpTxt.textContent = isInfDummy
+      ? (game.soloMode === 'tutorial' ? '∞ / ∞ (演武教官)' : '∞ / ∞ (演武木桩)')
+      : `${Math.ceil(f.hp)} / ${maxH}`;
     hpFill.style.width = `${(f.hp / maxH) * 100}%`;
     hpTrail.style.width = `${(f.displayHp / maxH) * 100}%`;
 
@@ -301,6 +303,8 @@ function updateHUD() {
         document.getElementById('crestTitle').textContent = `海神九考 · 第 ${game.seaTrial}/9 考`;
       } else if (game.soloMode === 'oneHit') {
         document.getElementById('crestTitle').textContent = '片叶不沾身 · 一血';
+      } else if (game.soloMode === 'tutorial' && typeof tutorial !== 'undefined') {
+        document.getElementById('crestTitle').textContent = `武学引导 · ${tutorial.stepIdx + 1}/${TUTORIAL_STEPS.length}`;
       } else {
         document.getElementById('crestTitle').textContent = '问道对弈';
       }

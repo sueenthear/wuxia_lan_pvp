@@ -151,6 +151,9 @@ function updateFighter(f, opp, dt) {
         addDynLight(f.x, 1.35, f.z, col, 5.5, 0.24);
         spawnParticles({ x: f.x, y: 1.2, z: f.z, count: 16, color: col, minSpd: 2, maxSpd: 6.5, type: 1 });
         addFloatingText(f.x, 2.32, f.z, `换兵 · ${WEAPON_META[f.weapon].name}`, toSpear ? '#ffaa66' : '#7fffe8', 1.04);
+        if (f.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+          tutorial.onEvent('weapon_switched', { weapon: f.weapon });
+        }
       }
       if (f.stateT >= f.stateDur) f.setState(ST.IDLE);
       break;
@@ -612,6 +615,7 @@ function updateFighter(f, opp, dt) {
         spawnParticles({ x: vic.x, y: 0.9, z: vic.z, count: 26, color: [0.08, 0.06, 0.1], minSpd: 2, maxSpd: 7, minSize: 0.5, maxSize: 1.0, type: 2, gravity: 0.4 });
         const finalDmg = f.execLethal ? Math.max(COMBAT.DMG_EXECUTION[2], vic.hp) : COMBAT.DMG_EXECUTION[2];
         vic.takeDamage(finalDmg, f, f.execLethal ? '绝杀破击!!' : '破击终结!', '#ff624c', 1.55);
+        if (f.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('exec_done');
       }
       if (f.stateT >= f.stateDur) {
         f.setState(ST.IDLE);
@@ -654,6 +658,7 @@ function updateFighter(f, opp, dt) {
       const tickDmg = Math.min(COMBAT.SKILL_POISON_TICK_DMG, f.poisonLeft);
       f.poisonLeft -= tickDmg;
       f.takeDamage(tickDmg, f.poisonAttacker, '流毒!', '#7df872', 0.98, { noInterrupt: true });
+      if (!f.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('poison_tick');
       spawnParticles({ x: f.x, y: 1.05, z: f.z, count: 12, color: [0.46, 0.98, 0.50], minSpd: 1.5, maxSpd: 5, type: 0 });
       if (f.poisonLeft <= 0) { f.poisonTimer = 0; f.poisonDist = 0; }
     }
@@ -751,6 +756,7 @@ function updateSwordQis(dt) {
             q.voidFlag = true;
             addFloatingText(cand.x, 2.32, cand.z, '归墟虚化!', '#cfa2ff', 1.05);
             spawnParticles({ x: cand.x, y: 1.2, z: cand.z, count: 14, color: [0.76, 0.48, 1.0], minSpd: 2, maxSpd: 6, type: 0 });
+            if (cand.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('void_immune');
           }
           continue;
         }
@@ -760,6 +766,9 @@ function updateSwordQis(dt) {
             sfx.playWhoosh(1420, 0.16, 0.24);
             addFloatingText(cand.x, 2.25, cand.z, '滑步闪避!', '#9cf8ff', 1.05);
             spawnParticles({ x: cand.x, y: 1.2, z: cand.z, count: 14, color: [0.68, 0.98, 1.0], minSpd: 2, maxSpd: 6, type: 0 });
+            if (cand.isPlayer && q.tier === 3 && typeof tutorial !== 'undefined' && tutorial.active) {
+              tutorial.onEvent('dodge_full_qi');
+            }
           }
           continue;
         }
@@ -805,6 +814,9 @@ function updateSwordQis(dt) {
           if (!broke && atk.state !== ST.DEAD) atk.setState(ST.STAGGER, 0.92);
           def.combatTarget = atk;
           if (def.state !== ST.DEAD) def.setState(ST.THRUST_READY, 1.15);
+          if (def.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+            tutorial.onEvent('parry_qi', { weapon: def.weapon, full: isFullPen });
+          }
           break;
         }
 
@@ -835,6 +847,9 @@ function updateSwordQis(dt) {
         if (atk.skillId === 'qi_break' && def.state !== ST.DEAD) {
           atk.qiBreakWindow = COMBAT.SKILL_QIBREAK_WINDOW;
           atk.qiBreakTarget = def;
+        }
+        if (atk.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) {
+          tutorial.onEvent('sword_qi_hit', { full: q.tier === 3 });
         }
         q.life = 0;
         break;
@@ -884,6 +899,7 @@ function updatePoisonDarts(dt) {
       addShockwave(cand.x, 1.25, cand.z, [0.46, 1.0, 0.52], 0.2, 2.6, 0.30, 0, 0, false);
       spawnParticles({ x: cand.x, y: 1.25, z: cand.z, count: 24, color: [0.46, 1.0, 0.52], minSpd: 2, maxSpd: 7, type: 0 });
       addFloatingText(cand.x, 2.35, cand.z, '中流毒标! (移动失血)', '#7df872', 1.12);
+      if (d.owner && d.owner.isPlayer && typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('poison_hit');
       hit = true;
       break;
     }
