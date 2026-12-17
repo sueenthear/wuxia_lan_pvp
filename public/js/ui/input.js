@@ -44,7 +44,9 @@ function toggleTargetLock() {
     }
     camState.freePitch = clamp(camState.freePitch, 0.14, 0.55);
     camState.targetLocked = false;
-    setMouseLock(true);
+    if (typeof mobileControls === 'undefined' || !mobileControls.enabled) {
+      setMouseLock(true);
+    }
     if (net.active) net.send({ type: 'input', action: 'move', f: 0, r: 0, freeYaw: camState.freeYaw, locked: false });
   } else {
     // Re-lock onto living enemy closest to camera forward ray!
@@ -88,8 +90,12 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 document.addEventListener('fullscreenchange', () => {
-  const btn = document.getElementById('btnFullscreen');
-  if (btn) btn.textContent = document.fullscreenElement ? '退出全屏 (F11)' : '全屏 (F11)';
+  if (typeof mobileControls !== 'undefined' && mobileControls.syncUtilLabels) {
+    mobileControls.syncUtilLabels();
+  } else {
+    const btn = document.getElementById('btnFullscreen');
+    if (btn) btn.textContent = document.fullscreenElement ? '退出全屏 (F11)' : '全屏 (F11)';
+  }
   handleResize();
 });
 
@@ -143,7 +149,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (code === 'KeyM') {
     const m = sfx.toggleMute();
-    document.getElementById('btnSound').textContent = `音效: ${m ? '关' : '开'} (M)`;
+    if (typeof mobileControls !== 'undefined' && mobileControls.syncUtilLabels) mobileControls.syncUtilLabels();
+    else document.getElementById('btnSound').textContent = `音效: ${m ? '关' : '开'} (M)`;
     return;
   }
   if (game.mode !== 'playing') return;
@@ -220,7 +227,8 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('mousedown', (e) => {
   if (game.mode !== 'playing') return;
-  if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('input') || e.target.closest('select') || e.target.closest('#tutorialPanel') || e.target.closest('#tutorialDrawer'))) return;
+  if (typeof mobileControls !== 'undefined' && (mobileControls.enabled || mobileControls.isTouchRecent())) return;
+  if (e.target && e.target.closest && (e.target.closest('button') || e.target.closest('input') || e.target.closest('select') || e.target.closest('#tutorialPanel') || e.target.closest('#tutorialDrawer') || e.target.closest('#touchControls') || e.target.closest('#rotateOverlay'))) return;
   sfx.init();
   if (e.button === 1) {
     e.preventDefault();
@@ -243,6 +251,7 @@ window.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mouseup', (e) => {
   if (game.mode !== 'playing') return;
+  if (typeof mobileControls !== 'undefined' && (mobileControls.enabled || mobileControls.isTouchRecent())) return;
   if (e.button === 2) {
     const aimPayload = camState.targetLocked ? { locked: true } : { freeYaw: camState.freeYaw, locked: false };
     if (net.active) { net.holdingHeavyLocal = false; net.send({ type: 'input', action: 'heavy_up', ...aimPayload }); }
@@ -253,6 +262,7 @@ window.addEventListener('mouseup', (e) => {
 window.addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
   setMouseLock(false);
+  if (typeof mobileControls !== 'undefined') mobileControls.resetTouches();
   if (net.active) {
     net.send({ type: 'input', action: 'move', f: 0, r: 0 });
     if (net.holdingHeavyLocal) { net.holdingHeavyLocal = false; net.send({ type: 'input', action: 'heavy_up' }); }
@@ -420,6 +430,7 @@ document.getElementById('btnBackTitle').addEventListener('click', () => {
 document.getElementById('btnSound').addEventListener('click', (e) => {
   e.currentTarget.blur();
   const m = sfx.toggleMute();
-  document.getElementById('btnSound').textContent = `音效: ${m ? '关' : '开'} (M)`;
+  if (typeof mobileControls !== 'undefined' && mobileControls.syncUtilLabels) mobileControls.syncUtilLabels();
+  else document.getElementById('btnSound').textContent = `音效: ${m ? '关' : '开'} (M)`;
 });
 

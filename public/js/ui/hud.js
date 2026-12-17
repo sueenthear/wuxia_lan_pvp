@@ -323,34 +323,39 @@ function updateHUD() {
 
   // Dynamic Action Prompt Priority (checks all living enemies in 1v3!)
   const execCand = (net.active ? [op] : getLivingEnemies()).find(e => e.stanceBroken && e.state !== ST.EXEC_VICTIM && e.state !== ST.DEAD && Math.hypot(e.x - me.x, e.z - me.z) <= COMBAT.EXEC_RANGE);
+  const isTouchUI = (typeof mobileControls !== 'undefined' && mobileControls.enabled);
   let showPrompt = false;
   if (execCand) {
     showPrompt = true;
     dom.promptBadge.className = 'prompt-badge crimson';
-    dom.promptKey.textContent = 'F';
+    dom.promptKey.textContent = isTouchUI ? '破击' : 'F';
     dom.promptText.textContent = `破击 · 处决${enemies.length > 1 ? execCand.name : ''}！（剩余 ${execCand.brokenTimer.toFixed(1)}s）`;
   } else if (me.skillId === 'qi_break' && me.qiBreakWindow > 0 && me.skillCd <= 0) {
     showPrompt = true;
     dom.promptBadge.className = 'prompt-badge';
-    dom.promptKey.textContent = 'E';
+    dom.promptKey.textContent = isTouchUI ? '秘技' : 'E';
     dom.promptText.textContent = `破气斩 · 追击扣定！（剩余 ${me.qiBreakWindow.toFixed(1)}s）`;
   } else if (me.state === ST.THRUST_READY) {
     showPrompt = true;
     dom.promptBadge.className = 'prompt-badge jade';
-    dom.promptKey.textContent = '左键 / 右键 / 空格';
+    dom.promptKey.textContent = isTouchUI ? '招架 / 虚招' : '左键 / 右键 / 空格';
     dom.promptText.textContent = me.weapon === WEAPON.SPEAR ? '剑气已挡 · 高高跃起砸向敌人！' : '剑气已挡 · 立即发动突刺！';
   } else if (me.state === ST.PARRY_READY) {
     showPrompt = true;
     dom.promptBadge.className = 'prompt-badge';
-    dom.promptKey.textContent = '左键 / 右键 / 空格';
+    dom.promptKey.textContent = isTouchUI ? '招架 / 虚招' : '左键 / 右键 / 空格';
     dom.promptText.textContent = me.weapon === WEAPON.SPEAR ? '穿行至敌后 · 立即回马反击！' : '招架成功 · 立即反击！';
   } else if ((me.state === ST.FEINT_WRAP && me.wrapStyle !== 'vault') || me.state === ST.FEINT_C1 || me.state === ST.FEINT_C2) {
     showPrompt = true;
     dom.promptBadge.className = 'prompt-badge jade';
-    dom.promptKey.textContent = '连按 左键';
+    dom.promptKey.textContent = isTouchUI ? '连点虚招' : '连按 左键';
     const step = me.state === ST.FEINT_WRAP ? '1/3 撩' : (me.state === ST.FEINT_C1 ? '2/3 刺' : '3/3 X字斩');
     dom.promptText.textContent = `绕背连招 · 衔接第 ${step}！`;
   }
   dom.prompt.classList.toggle('show', showPrompt);
+
+  if (isTouchUI) {
+    mobileControls.syncHUD(me, op, execCand);
+  }
 }
 

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>剑影无双 · 3D武侠双人对弈</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -159,10 +159,77 @@
       </div>
     </div>
   </div>
+
+  <!-- v7.1 Mobile / Touch MOBA Controls (Honor of Kings Style) -->
+  <div id="touchControls" class="touch-controls" aria-label="手机端 MOBA 虚拟按键">
+    <!-- Bottom-Left Virtual Joystick -->
+    <div class="vjoy-zone" id="vJoyZone">
+      <div class="vjoy-base" id="vJoyBase">
+        <span class="vjoy-dir n"></span>
+        <span class="vjoy-dir s"></span>
+        <span class="vjoy-dir w"></span>
+        <span class="vjoy-dir e"></span>
+        <div class="vjoy-knob" id="vJoyKnob"></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Right MOBA Fan / Arc Skill Cluster -->
+    <div class="moba-cluster" id="mobaCluster">
+      <button type="button" class="moba-chip cycle" id="mBtnCycle" style="display:none;">⇄切敌</button>
+      <button type="button" class="moba-chip zoom" id="mBtnZoom">视距6.2</button>
+      <button type="button" class="moba-chip lock" id="mBtnLock">◎锁敌</button>
+
+      <button type="button" class="moba-btn exec" id="mBtnExec">
+        <span class="m-lbl">破击</span>
+        <span class="m-sub">处决</span>
+      </button>
+
+      <button type="button" class="moba-btn switch sword" id="mBtnSwitch">
+        <div class="m-wp-main" id="mSwitchMain"></div>
+        <div class="m-wp-sub" id="mSwitchSub"></div>
+        <span class="m-mini-lbl" id="mSwitchName">流云剑</span>
+      </button>
+
+      <button type="button" class="moba-btn skill" id="mBtnSkill">
+        <div class="m-sk-icon" id="mSkillIcon"></div>
+        <div class="m-cd-mask" id="mSkillMask"></div>
+        <span class="m-cd-txt" id="mSkillCd"></span>
+        <span class="m-badge" id="mSkillBadge" style="display:none;">3/3</span>
+        <span class="m-mini-lbl" id="mSkillName">流毒标</span>
+      </button>
+
+      <button type="button" class="moba-btn parry" id="mBtnParry">
+        <span class="m-lbl" id="mParryLabel">招架</span>
+        <span class="m-sub">格挡</span>
+      </button>
+
+      <button type="button" class="moba-btn heavy" id="mBtnHeavy">
+        <svg class="m-charge-svg" viewBox="0 0 68 68" aria-hidden="true">
+          <circle class="m-charge-track" cx="34" cy="34" r="31"></circle>
+          <circle class="m-charge-arc" id="mHeavyRingArc" cx="34" cy="34" r="31"></circle>
+        </svg>
+        <span class="m-lbl">蓄劲</span>
+        <span class="m-sub" id="mHeavySub">长按剑气</span>
+      </button>
+
+      <button type="button" class="moba-btn dash" id="mBtnDash">
+        <div class="m-cd-mask" id="mDashMask"></div>
+        <span class="m-badge dash" id="mDashBadge">3/3</span>
+        <span class="m-lbl">滑步</span>
+        <span class="m-sub">闪避</span>
+      </button>
+
+      <button type="button" class="moba-btn feint" id="mBtnFeint">
+        <span class="m-lbl">虚招</span>
+        <span class="m-sub" id="mFeintSub">三连招</span>
+      </button>
+    </div>
+  </div>
 </div>
 
 <!-- Utility Controls -->
 <div class="util-bar" id="utilBar" style="display:none;">
+  <button class="util-btn" id="btnTouchToggle">触屏: 关</button>
   <button class="util-btn" id="btnFullscreen">全屏 (F11)</button>
   <button class="util-btn" id="btnSound">音效: 开 (M)</button>
   <button class="util-btn" id="btnPause">暂停 (Esc)</button>
@@ -201,7 +268,10 @@
 <div class="overlay" id="startOverlay">
   <div class="scroll-card" style="width:min(760px, 95vw); padding:18px 26px 16px;">
     <div class="game-title" style="font-size:clamp(30px,4.6vw,44px);">剑影无双</div>
-    <div class="game-subtitle" style="margin-bottom:10px;">四境武侠 · 3D双兵秘技对弈 v7.0</div>
+    <div class="game-subtitle" style="margin-bottom:8px;">四境武侠 · 3D双兵秘技对弈 v7.1</div>
+    <div class="device-pill-row">
+      <button type="button" class="device-badge" id="startDeviceBadge">桌面键鼠模式（点此预览手机端虚拟按键）</button>
+    </div>
 
     <div class="mode-tabs">
       <button class="mode-tab active" id="tabLan">局域网双人联机 (1v1)</button>
@@ -346,7 +416,7 @@
       </div>
     </div>
 
-    <div class="hint-foot">Q=切换流云剑/惊魂枪 · E=施展自选秘技 · 左键=虚招 · 右键=蓄劲(1.5×破虚)/剑气/枪贯穿 · 空格=招架 · Shift=滑步 · F=破击 · Alt=锁鼠 · 中键=自由视角 · F11=全屏</div>
+    <div class="hint-foot" id="startHintFoot">Q=切换流云剑/惊魂枪 · E=施展自选秘技 · 左键=虚招 · 右键=蓄劲(1.5×破虚)/剑气/枪贯穿 · 空格=招架 · Shift=滑步 · F=破击 · Alt=锁鼠 · 中键=自由视角 · F11=全屏</div>
   </div>
 </div>
 
@@ -391,6 +461,16 @@
 </div>
 
 
+<!-- Mobile Portrait Orientation Suggestion Overlay -->
+<div id="rotateOverlay" class="rotate-overlay">
+  <div class="rotate-card">
+    <div class="rotate-icon" aria-hidden="true">↻</div>
+    <div class="rotate-title">建议横屏执剑对弈</div>
+    <p class="rotate-desc">旋转手机至横屏，可获得完整王者荣耀式 MOBA 左手摇杆 + 右手扇形技能视野。</p>
+    <button type="button" class="diff-btn" id="btnKeepPortrait">仍以竖屏继续</button>
+  </div>
+</div>
+
 <!-- 前后端共享配置（支持 http:// 与直接双击 file:// 单人游玩） -->
 <script src="js/shared/combat-config.js"></script>
 
@@ -420,6 +500,7 @@
 <script src="js/ui/hud.js"></script>
 <script src="js/net/lan-client.js"></script>
 <script src="js/ui/input.js"></script>
+<script src="js/ui/mobile-controls.js"></script>
 
 <!-- 启动入口与 60FPS 主循环 -->
 <script src="js/main.js"></script>

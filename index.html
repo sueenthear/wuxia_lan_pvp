@@ -3,10 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>剑影无双 v7.0 · 3D武侠双兵对弈（单机试玩）</title>
+  <title>剑影无双 v7.1 · 3D武侠双兵对弈（单机试玩）</title>
   <meta http-equiv="refresh" content="0; url=./public/index.html?mode=solo">
   <script>
-    window.location.replace('./public/index.html?mode=solo');
+    (function () {
+      var p = new URLSearchParams(window.location.search || '');
+      if (!p.has('mode')) p.set('mode', 'solo');
+      window.location.replace('./public/index.html?' + p.toString());
+    })();
   </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -52,7 +56,7 @@
 <body>
   <div class="card">
     <h1>剑影无双</h1>
-    <p>正在进入 3D 武侠双兵秘技对弈单机版（v7.0）…<br>若浏览器未自动跳转，请点击下方按钮直接进入。</p>
+    <p>正在进入 3D 武侠双兵秘技对弈单机版（v7.1 · 支持手机端 MOBA 触屏）…<br>若浏览器未自动跳转，请点击下方按钮直接进入。</p>
     <a class="btn" href="./public/index.html?mode=solo">进入单机版</a>
   </div>
 </body>

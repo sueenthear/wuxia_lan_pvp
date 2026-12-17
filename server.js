@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * 剑影无双 v7.0 · 局域网双人对弈 60Hz 权威后端入口
+ * 剑影无双 v7.1 · 局域网双人对弈 60Hz 权威后端入口
  * 零外部依赖（仅使用 Node.js 内置 http / crypto / fs / path / os）
  */
 
@@ -43,7 +43,7 @@ setInterval(() => {
 server.listen(PORT, BIND_HOST, () => {
   const addrs = getLanAddresses(PORT);
   console.log('\n============================================================');
-  console.log('  剑影无双 v7.0 · 3D武侠局域网双人对弈服务器已启动！');
+  console.log('  剑影无双 v7.1 · 3D武侠局域网双人对弈服务器已启动！');
   console.log('============================================================');
   console.log(`  监听网卡 : ${BIND_HOST}:${PORT} (${BIND_HOST === '0.0.0.0' ? '已自动监听全部网卡，以下所有IP均可直接连接' : '仅监听指定IP'})`);
   console.log(`  本机访问 : http://localhost:${PORT}`);

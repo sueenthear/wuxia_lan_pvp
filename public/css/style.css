@@ -1,4 +1,4 @@
-/* 剑影无双 v7.0 · 水墨武侠界面样式表 */
+/* 剑影无双 v7.1 · 水墨武侠界面样式表（含手机端 MOBA 虚拟按键与横屏适配） */
 
 :root {
   --ink-dark: #0a0e16;
@@ -26,6 +26,10 @@ html, body {
   background: #060911;
   color: #f0ece2;
   font-family: "STKaiti", "KaiTi", "FangSong", "Noto Serif SC", "PingFang SC", "Microsoft YaHei", serif;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 #glCanvas, #fxCanvas {
   position: fixed;
@@ -946,6 +950,8 @@ html, body {
   width: min(680px, 92vw);
   max-height: 94vh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 32px 38px 28px;
   background: linear-gradient(180deg, rgba(12, 17, 28, 0.93), rgba(8, 11, 19, 0.95));
   border: 1px solid rgba(232, 195, 106, 0.55);
@@ -1276,6 +1282,8 @@ html, body {
 }
 .tut-drawer-list {
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 6px 8px 10px;
   display: flex;
   flex-direction: column;
@@ -1501,6 +1509,8 @@ html, body {
   gap: 6px;
   max-height: 118px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding-right: 4px;
 }
 .room-item {
@@ -1563,4 +1573,765 @@ html, body {
   .bottom-hud { flex-direction: column; align-items: stretch; }
   .triangle-card { display: none; }
   .fighter-name { font-size: 16px; }
+}
+
+/* ============================================================================
+   v7.1 Device Detection Badge, Portrait Rotate Prompt & MOBA Virtual Controls
+   ============================================================================ */
+.device-pill-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.device-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(14, 22, 36, 0.88);
+  border: 1px solid rgba(232, 195, 106, 0.36);
+  color: #d6cebc;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.device-badge:hover {
+  border-color: var(--gold-bright);
+  color: #fff;
+}
+.device-badge.mobile-on {
+  background: linear-gradient(135deg, rgba(16, 68, 66, 0.9), rgba(14, 40, 56, 0.92));
+  border-color: #6ef5dd;
+  color: #dcfff8;
+  box-shadow: 0 0 12px rgba(85, 224, 200, 0.32);
+}
+.util-btn.active {
+  border-color: #6ef5dd;
+  color: #d2fff7;
+  background: rgba(16, 62, 62, 0.85);
+}
+
+/* Portrait Rotate Prompt */
+.rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 9, 17, 0.92);
+  backdrop-filter: blur(8px);
+}
+.rotate-overlay.show {
+  display: flex;
+}
+.rotate-card {
+  width: min(320px, 86vw);
+  padding: 24px 22px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(14, 20, 34, 0.96), rgba(8, 12, 22, 0.98));
+  border: 1px solid rgba(232, 195, 106, 0.55);
+  border-radius: 6px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.82);
+}
+.rotate-icon {
+  font-size: 42px;
+  color: #7bf5df;
+  margin-bottom: 10px;
+  animation: rotateHint 1.8s ease-in-out infinite;
+}
+@keyframes rotateHint {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-90deg); }
+}
+.rotate-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--gold-bright);
+  margin-bottom: 8px;
+}
+.rotate-desc {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #cdd8d6;
+  margin-bottom: 16px;
+}
+
+/* Touch Controls Container (Hidden on Desktop, Active on body.is-mobile) */
+.touch-controls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  --moba-scale: 1;
+}
+body.is-mobile .touch-controls {
+  display: block;
+}
+
+/* Bottom-Left Virtual Joystick */
+.vjoy-zone {
+  position: fixed;
+  left: max(6px, env(safe-area-inset-left));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  width: 176px;
+  height: 168px;
+  pointer-events: auto;
+  touch-action: none;
+  transform: scale(var(--moba-scale));
+  transform-origin: left bottom;
+}
+.vjoy-base {
+  position: absolute;
+  left: 26px;
+  bottom: 24px;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(16, 28, 42, 0.42) 0%, rgba(9, 15, 25, 0.72) 72%, rgba(85, 224, 200, 0.22) 100%);
+  border: 2px solid rgba(232, 195, 106, 0.46);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), inset 0 0 20px rgba(85, 224, 200, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.vjoy-base.active {
+  border-color: #7bf5df;
+  box-shadow: 0 0 24px rgba(85, 224, 200, 0.42), inset 0 0 24px rgba(85, 224, 200, 0.25);
+}
+.vjoy-dir {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid rgba(232, 195, 106, 0.58);
+  border-right: 1.5px solid rgba(232, 195, 106, 0.58);
+  pointer-events: none;
+}
+.vjoy-dir.n { top: 9px; left: 50%; transform: translateX(-50%) rotate(-45deg); }
+.vjoy-dir.s { bottom: 9px; left: 50%; transform: translateX(-50%) rotate(135deg); }
+.vjoy-dir.w { left: 9px; top: 50%; transform: translateY(-50%) rotate(-135deg); }
+.vjoy-dir.e { right: 9px; top: 50%; transform: translateY(-50%) rotate(45deg); }
+.vjoy-knob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e4fff9 0%, #55d8c4 42%, #185e62 100%);
+  border: 2px solid rgba(255, 232, 166, 0.85);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65), 0 0 14px rgba(85, 224, 200, 0.55);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Bottom-Right MOBA Fan / Arc Skill Cluster (Honor of Kings Layout) */
+.moba-cluster {
+  position: fixed;
+  right: max(6px, env(safe-area-inset-right));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  width: 262px;
+  height: 292px;
+  pointer-events: none;
+  transform: scale(var(--moba-scale));
+  transform-origin: right bottom;
+}
+.moba-btn {
+  position: absolute;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
+  color: #f7f0df;
+  font-family: "STKaiti", "KaiTi", "PingFang SC", "Microsoft YaHei", serif;
+  background: radial-gradient(circle at 32% 28%, rgba(34, 46, 68, 0.86), rgba(10, 15, 26, 0.92));
+  border: 2px solid rgba(232, 195, 106, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65), inset 0 0 14px rgba(255, 255, 255, 0.08);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  overflow: visible;
+  transition: transform 0.08s ease, box-shadow 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+.moba-btn.pressed {
+  transform: scale(0.91);
+  filter: brightness(1.18);
+}
+.moba-btn .m-lbl {
+  position: relative;
+  z-index: 3;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  line-height: 1.05;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+.moba-btn .m-sub {
+  position: relative;
+  z-index: 3;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: rgba(235, 240, 245, 0.86);
+  line-height: 1;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: none;
+}
+.moba-btn .m-mini-lbl {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: rgba(8, 12, 22, 0.92);
+  border: 1px solid rgba(232, 195, 106, 0.45);
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  color: #f4e6c6;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.m-cd-mask {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(4, 8, 15, 0.74);
+  clip-path: inset(100% 0 0 0);
+  pointer-events: none;
+  z-index: 2;
+}
+.m-cd-txt {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Consolas", monospace;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff3d2;
+  text-shadow: 0 1px 6px #000, 0 0 10px #000;
+  pointer-events: none;
+}
+.m-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 5;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-family: "Consolas", monospace;
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(14, 48, 38, 0.95);
+  border: 1px solid #78f5bc;
+  color: #caffdf;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+.m-badge.dash {
+  background: rgba(12, 46, 56, 0.95);
+  border-color: #79f5ea;
+  color: #d6fffb;
+}
+
+/* Primary Attack Corner Button: 虚招 (78px · Bottom-Right) */
+.moba-btn.feint {
+  width: 78px;
+  height: 78px;
+  right: 14px;
+  bottom: 12px;
+  background: radial-gradient(circle at 35% 28%, rgba(36, 128, 120, 0.92), rgba(11, 44, 52, 0.95));
+  border: 2.5px solid #79f8e4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72), 0 0 18px rgba(85, 224, 200, 0.36), inset 0 0 18px rgba(120, 255, 236, 0.2);
+}
+.moba-btn.feint .m-lbl { font-size: 20px; color: #e8fffb; }
+.moba-btn.feint .m-sub { font-size: 10.5px; color: #a8fff2; }
+.moba-btn.feint.highlight {
+  border-color: #ffe888;
+  box-shadow: 0 0 24px rgba(255, 218, 108, 0.72), inset 0 0 18px rgba(255, 226, 128, 0.34);
+}
+
+/* Inner Arc 1: 滑步 (60px · Left of Attack) */
+.moba-btn.dash {
+  width: 60px;
+  height: 60px;
+  right: 119px;
+  bottom: 25px;
+  overflow: visible;
+  background: radial-gradient(circle at 32% 28%, rgba(28, 86, 102, 0.9), rgba(10, 28, 40, 0.94));
+  border-color: rgba(110, 236, 226, 0.78);
+}
+.moba-btn.dash .m-lbl { font-size: 15px; color: #d6fffb; }
+.moba-btn.dash.empty {
+  opacity: 0.56;
+  border-color: rgba(145, 165, 178, 0.45);
+}
+.moba-btn.dash.in-gap {
+  opacity: 0.78;
+}
+
+/* Inner Arc 2: 蓄劲 / 长按剑气·贯穿 (66px · 45° Upper-Left of Attack) */
+.moba-btn.heavy {
+  width: 66px;
+  height: 66px;
+  right: 92px;
+  bottom: 92px;
+  background: radial-gradient(circle at 34% 28%, rgba(138, 62, 24, 0.92), rgba(46, 18, 12, 0.95));
+  border-color: #ffae62;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.68), 0 0 14px rgba(255, 148, 66, 0.32);
+}
+.moba-btn.heavy .m-lbl { font-size: 16px; color: #ffe7c4; }
+.moba-btn.heavy .m-sub { color: #ffd09a; }
+.moba-btn.heavy.charging,
+.moba-btn.heavy.holding {
+  border-color: #6ef6ff;
+  box-shadow: 0 0 22px rgba(96, 238, 255, 0.65);
+}
+.moba-btn.heavy.full-charge {
+  border-color: #ffea78;
+  box-shadow: 0 0 28px rgba(255, 224, 96, 0.88), inset 0 0 18px rgba(255, 218, 92, 0.36);
+}
+.moba-btn.heavy.dash-ready {
+  border-color: #ffe270;
+  box-shadow: 0 0 22px rgba(255, 198, 76, 0.8);
+}
+.m-charge-svg {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  transform: rotate(-90deg);
+  pointer-events: none;
+  z-index: 4;
+}
+.m-charge-track {
+  fill: none;
+  stroke: rgba(255, 220, 150, 0.14);
+  stroke-width: 3;
+}
+.m-charge-arc {
+  fill: none;
+  stroke: #76f7ff;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 195;
+  stroke-dashoffset: 195;
+  transition: stroke 0.12s ease;
+}
+.moba-btn.heavy.full-charge .m-charge-arc {
+  stroke: #ffe666;
+}
+
+/* Inner Arc 3: 招架 / 反击·突刺 (62px · Above Attack) */
+.moba-btn.parry {
+  width: 62px;
+  height: 62px;
+  right: 20px;
+  bottom: 118px;
+  background: radial-gradient(circle at 34% 28%, rgba(46, 74, 118, 0.92), rgba(14, 24, 46, 0.95));
+  border-color: #b8d8ff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.68), 0 0 14px rgba(140, 190, 255, 0.28);
+}
+.moba-btn.parry .m-lbl { font-size: 16px; color: #eef6ff; }
+.moba-btn.parry.counter-ready {
+  background: radial-gradient(circle at 34% 28%, rgba(168, 108, 26, 0.95), rgba(76, 36, 12, 0.96));
+  border-color: #ffe882;
+  box-shadow: 0 0 26px rgba(255, 214, 96, 0.85);
+}
+.moba-btn.parry.thrust-ready {
+  background: radial-gradient(circle at 34% 28%, rgba(28, 128, 120, 0.95), rgba(12, 52, 58, 0.96));
+  border-color: #7efae6;
+  box-shadow: 0 0 26px rgba(85, 238, 214, 0.82);
+}
+
+/* Outer Arc Lower-Left: E 秘技 (56px · Summoner Skill Slot) */
+.moba-btn.skill {
+  width: 56px;
+  height: 56px;
+  right: 193px;
+  bottom: 22px;
+  background: radial-gradient(circle at 34% 28%, rgba(74, 38, 128, 0.92), rgba(24, 14, 46, 0.95));
+  border-color: #c69cff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.68), 0 0 14px rgba(166, 108, 255, 0.3);
+}
+.m-sk-icon {
+  position: relative;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.m-sk-icon svg { width: 34px; height: 34px; }
+.moba-btn.skill.ready-pulse {
+  border-color: #ffe46e;
+  box-shadow: 0 0 24px rgba(255, 214, 88, 0.82);
+}
+.moba-btn.skill.void-active {
+  border-color: #dcb6ff;
+  box-shadow: 0 0 26px rgba(188, 120, 255, 0.9);
+}
+.moba-btn.skill.depleted {
+  opacity: 0.54;
+  border-color: rgba(155, 150, 175, 0.36);
+}
+
+/* Outer Arc Upper-Left: Q 切兵 (54px · Active Weapon Slot) */
+.moba-btn.switch {
+  width: 54px;
+  height: 54px;
+  right: 177px;
+  bottom: 95px;
+  background: radial-gradient(circle at 34% 28%, rgba(20, 44, 56, 0.92), rgba(10, 18, 28, 0.95));
+  border-color: rgba(110, 240, 224, 0.78);
+}
+.moba-btn.switch.spear {
+  background: radial-gradient(circle at 34% 28%, rgba(84, 34, 20, 0.92), rgba(28, 12, 10, 0.95));
+  border-color: rgba(255, 158, 96, 0.84);
+}
+.m-wp-main {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.m-wp-main svg { width: 32px; height: 32px; }
+.m-wp-sub {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(8, 12, 22, 0.94);
+  border: 1px solid rgba(232, 195, 106, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.m-wp-sub svg { width: 14px; height: 14px; }
+
+/* Contextual Pop-Up: F 破击处决 (60px · Pops up when Enemy Broken!) */
+.moba-btn.exec {
+  width: 60px;
+  height: 60px;
+  right: 94px;
+  bottom: 174px;
+  background: radial-gradient(circle at 34% 28%, rgba(196, 36, 36, 0.96), rgba(88, 12, 16, 0.98));
+  border: 2.5px solid #ffd280;
+  box-shadow: 0 0 28px rgba(255, 68, 52, 0.88), inset 0 0 16px rgba(255, 210, 120, 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.72);
+}
+.moba-btn.exec.show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+  animation: execBtnPulse 0.55s ease-in-out infinite alternate;
+}
+.moba-btn.exec.show.pressed {
+  transform: scale(0.9);
+  animation: none;
+}
+@keyframes execBtnPulse {
+  from { box-shadow: 0 0 18px rgba(255, 68, 52, 0.72); }
+  to { box-shadow: 0 0 34px rgba(255, 198, 92, 0.95); }
+}
+
+/* Camera Lock / Zoom / 1v3 Target Cycle Chips */
+.moba-chip {
+  position: absolute;
+  right: 14px;
+  width: 68px;
+  height: 28px;
+  border-radius: 14px;
+  background: rgba(10, 16, 28, 0.82);
+  border: 1px solid rgba(232, 195, 106, 0.48);
+  color: #e2f8f3;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+.moba-chip.lock { bottom: 192px; }
+.moba-chip.lock.free {
+  border-color: #ffd46b;
+  color: #ffe89e;
+  background: rgba(58, 42, 14, 0.86);
+}
+.moba-chip.zoom { bottom: 226px; color: #c7e4ff; border-color: rgba(146, 196, 255, 0.48); }
+.moba-chip.cycle { bottom: 260px; color: #ffd0b0; border-color: rgba(255, 148, 96, 0.65); }
+
+/* ============================================================================
+   Mobile Active Mode HUD Reflow (body.is-mobile — Desktop remains 100% untouched)
+   ============================================================================ */
+body.is-mobile .bottom-hud {
+  display: none;
+}
+body.is-mobile .top-hud {
+  top: 6px;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  gap: 10px;
+}
+body.is-mobile .fighter-panel {
+  gap: 3px;
+}
+body.is-mobile .fighter-head {
+  max-width: 300px;
+  padding: 0 2px;
+}
+body.is-mobile .fighter-name {
+  font-size: 14px;
+  letter-spacing: 1.5px;
+}
+body.is-mobile .fighter-title {
+  display: none;
+}
+body.is-mobile .weapon-badge {
+  font-size: 9.5px;
+  padding: 1px 5px;
+  margin-left: 4px;
+}
+body.is-mobile .fighter-panel.right .weapon-badge {
+  margin-left: 0;
+  margin-right: 4px;
+}
+body.is-mobile .hp-text {
+  font-size: 11px;
+}
+body.is-mobile .hp-wrap {
+  max-width: 300px;
+  height: 11px;
+}
+body.is-mobile .stance-row {
+  max-width: 300px;
+  gap: 5px;
+}
+body.is-mobile .stance-label {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+body.is-mobile .stance-pips {
+  gap: 3px;
+}
+body.is-mobile .stance-pip {
+  height: 8px;
+}
+body.is-mobile .broken-bar-wrap {
+  height: 13px;
+}
+body.is-mobile .broken-bar-text {
+  font-size: 9.5px;
+  line-height: 11px;
+}
+body.is-mobile .dash-row {
+  display: none;
+}
+body.is-mobile .status-tags {
+  min-height: 0;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+body.is-mobile .status-tag {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  letter-spacing: 0.6px;
+}
+body.is-mobile .squad-bar {
+  gap: 4px;
+  max-width: 280px;
+}
+body.is-mobile .squad-chip {
+  min-width: 78px;
+  padding: 2px 5px;
+  font-size: 9.5px;
+}
+body.is-mobile .center-crest {
+  padding: 3px 10px;
+  gap: 1px;
+}
+body.is-mobile .crest-title {
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+body.is-mobile .crest-map {
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+body.is-mobile .crest-timer {
+  font-size: 12px;
+}
+body.is-mobile .crest-meta,
+body.is-mobile .ping-badge {
+  font-size: 9.5px;
+}
+body.is-mobile .util-bar {
+  top: 66px;
+  gap: 5px;
+}
+body.is-mobile .util-btn {
+  padding: 3px 7px;
+  font-size: 10.5px;
+  letter-spacing: 0.4px;
+}
+body.is-mobile #actionPrompt {
+  bottom: 18px;
+  left: 44%;
+}
+body.is-mobile .prompt-badge {
+  padding: 5px 12px;
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  gap: 6px;
+}
+body.is-mobile .prompt-badge.crimson {
+  font-size: 14px;
+}
+body.is-mobile .prompt-key {
+  font-size: 11px;
+  padding: 1px 6px;
+}
+
+/* Mobile Compact Tutorial Panel (Upper-Left, cleanly between Top-HUD & Joystick!) */
+body.is-mobile .tutorial-panel {
+  left: max(8px, env(safe-area-inset-left));
+  top: 60px;
+  width: 228px;
+  max-height: 190px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 5px 8px;
+  gap: 3px;
+  background: linear-gradient(180deg, rgba(10, 16, 28, 0.84), rgba(7, 11, 20, 0.88));
+}
+body.is-mobile .tut-head { font-size: 9.5px; }
+body.is-mobile .tut-title { font-size: 11.5px; letter-spacing: 0.6px; }
+body.is-mobile .tut-keys { gap: 3px; }
+body.is-mobile .tut-key { font-size: 9px; padding: 1px 5px; }
+body.is-mobile .tut-tip { font-size: 9.8px; line-height: 1.32; }
+body.is-mobile .tut-goals { padding: 3px 6px; gap: 2px; }
+body.is-mobile .tut-goal { font-size: 9.8px; gap: 4px; }
+body.is-mobile .tut-live-hint { font-size: 10px; padding: 2px 6px; }
+body.is-mobile .tut-btn { font-size: 9.5px; padding: 2.5px 4px; }
+body.is-mobile .tutorial-drawer {
+  left: max(242px, calc(env(safe-area-inset-left) + 236px));
+  top: 60px;
+  width: min(260px, 46vw);
+  max-height: calc(100vh - 72px);
+  z-index: 12;
+}
+
+/* Mobile Compact Overlays (Lobby / Solo / Pause / Result) */
+body.is-mobile .scroll-card {
+  padding: 12px 16px 12px !important;
+  max-height: 92vh;
+}
+body.is-mobile .game-title {
+  font-size: 26px !important;
+  letter-spacing: 8px;
+  text-indent: 8px;
+}
+body.is-mobile .game-subtitle {
+  font-size: 11.5px;
+  letter-spacing: 3px;
+  margin-bottom: 6px !important;
+}
+body.is-mobile .device-pill-row {
+  margin-bottom: 6px;
+}
+body.is-mobile .device-badge {
+  font-size: 10.5px;
+  padding: 3px 10px;
+}
+body.is-mobile .mode-tabs {
+  margin-bottom: 8px;
+}
+body.is-mobile .mode-tab {
+  padding: 5px 12px;
+  font-size: 12px;
+}
+body.is-mobile .rules-grid {
+  gap: 6px;
+  margin-bottom: 7px !important;
+}
+body.is-mobile .rule-box {
+  padding: 6px 8px;
+}
+body.is-mobile .rule-box h4 {
+  font-size: 11.5px;
+  margin-bottom: 2px;
+}
+body.is-mobile .rule-box p {
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+body.is-mobile .pick-row,
+body.is-mobile .diff-row {
+  gap: 5px;
+  margin-bottom: 5px !important;
+  flex-wrap: wrap;
+}
+body.is-mobile .pick-btn,
+body.is-mobile .diff-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+body.is-mobile .primary-btn {
+  padding: 8px 26px;
+  font-size: 16px;
+  letter-spacing: 4px;
+  text-indent: 4px;
+}
+body.is-mobile .tutorial-start-btn {
+  padding: 9px 14px;
+  font-size: 13px;
+  letter-spacing: 1.5px;
+}
+body.is-mobile .hint-foot {
+  margin-top: 8px;
+  font-size: 10px;
+}
+
+/* Responsive Scaling for Compact Mobile Screens & Portrait Mode */
+@media (max-height: 460px) {
+  body.is-mobile #startOverlay .rules-grid { display: none; }
+  body.is-mobile .scroll-card { padding: 10px 16px 10px !important; }
+  body.is-mobile .game-title { font-size: 24px !important; }
+  body.is-mobile .skill-desc,
+  body.is-mobile .mode-desc { font-size: 10.5px; margin: 0 0 5px; min-height: 14px; }
+}
+@media (max-height: 410px) {
+  body.is-mobile .touch-controls { --moba-scale: 0.90; }
+}
+@media (max-height: 365px), (max-width: 680px) {
+  body.is-mobile .touch-controls { --moba-scale: 0.80; }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  body.is-mobile .touch-controls { --moba-scale: 0.76; }
+  body.is-mobile .tutorial-panel { width: min(260px, 68vw); max-height: 160px; }
+  body.is-mobile .tutorial-drawer { left: 10px; top: 230px; width: calc(100vw - 20px); max-height: 45vh; }
 }

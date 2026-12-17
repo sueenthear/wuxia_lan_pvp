@@ -332,6 +332,7 @@ const game = {
 
   returnToMainMenu() {
     if (typeof tutorial !== 'undefined') tutorial.stop();
+    if (typeof mobileControls !== 'undefined') mobileControls.resetTouches();
     setMouseLock(false);
     sfx.stopChargeHum();
     this.seaTrialPending = 0;
@@ -360,6 +361,7 @@ const game = {
   togglePause() {
     if (this.mode === 'playing') {
       this.mode = 'paused';
+      if (typeof mobileControls !== 'undefined') mobileControls.resetTouches();
       setMouseLock(false);
       sfx.stopChargeHum();
       document.getElementById('pauseOverlay').classList.remove('hidden');
@@ -373,6 +375,7 @@ const game = {
     if (this.mode === 'ended') return;
     this.mode = 'ended';
     this.seaTrialPending = 0;
+    if (typeof mobileControls !== 'undefined') mobileControls.resetTouches();
     setMouseLock(false);
     sfx.stopChargeHum();
     this.timeScale = 0.35;

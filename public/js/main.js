@@ -98,10 +98,18 @@ function frame(now) {
     // Online 2P Mode: send crisp WASD input changes to server & render smooth 3D visuals
     if (game.mode === 'playing') {
       sfx.updateAmbient(rawDt, true);
-      const mf = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
-      const mr = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+      const jF = (typeof mobileControls !== 'undefined' && mobileControls.enabled) ? mobileControls.joyF : 0;
+      const jR = (typeof mobileControls !== 'undefined' && mobileControls.enabled) ? mobileControls.joyR : 0;
+      let mf = clamp(((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0)) + jF, -1, 1);
+      let mr = clamp(((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0)) + jR, -1, 1);
+      const mLen = Math.hypot(mf, mr);
+      if (mLen > 1) { mf /= mLen; mr /= mLen; }
+      mf = Math.round(mf * 20) / 20;
+      mr = Math.round(mr * 20) / 20;
       const fy = camState.targetLocked ? null : +camState.freeYaw.toFixed(3);
-      if (mf !== net.lastMoveSent.f || mr !== net.lastMoveSent.r || fy !== net.lastMoveSent.fy || (now - net.lastMoveSent.t > 140 && (mf !== 0 || mr !== 0))) {
+      const movedChanged = (mf !== net.lastMoveSent.f || mr !== net.lastMoveSent.r || fy !== net.lastMoveSent.fy);
+      const stopNow = (mf === 0 && mr === 0 && (net.lastMoveSent.f !== 0 || net.lastMoveSent.r !== 0));
+      if (stopNow || (movedChanged && now - net.lastMoveSent.t > 38) || (now - net.lastMoveSent.t > 140 && (mf !== 0 || mr !== 0))) {
         net.lastMoveSent = { f: mf, r: mr, fy, t: now };
         net.send(camState.targetLocked
           ? { type: 'input', action: 'move', f: mf, r: mr, locked: true }
@@ -127,8 +135,10 @@ function frame(now) {
     matchStats.time += rawDt;
     sfx.updateAmbient(rawDt, true);
 
-    player.moveInput.f = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
-    player.moveInput.r = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+    const jF = (typeof mobileControls !== 'undefined' && mobileControls.enabled) ? mobileControls.joyF : 0;
+    const jR = (typeof mobileControls !== 'undefined' && mobileControls.enabled) ? mobileControls.joyR : 0;
+    player.moveInput.f = clamp(((keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0)) + jF, -1, 1);
+    player.moveInput.r = clamp(((keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0)) + jR, -1, 1);
     const ml = Math.hypot(player.moveInput.f, player.moveInput.r);
     if (ml > 1) { player.moveInput.f /= ml; player.moveInput.r /= ml; }
 
@@ -201,7 +211,7 @@ window.__WUXIA__ = {
   get enemies() { return enemies; },
   get aiBrains() { return aiBrains; },
   aiBrain, swordQis, poisonDarts, waterRipples, COMBAT, ST, WEAPON, SKILLS, MAPS, net, camState,
-  tutorial, TUTORIAL_STEPS,
+  tutorial, TUTORIAL_STEPS, mobileControls,
   getMe, getOpp, getActiveTarget, getLivingEnemies,
   toggleFullscreen, setMouseLock, toggleTargetLock, cycleLockedEnemy
 };

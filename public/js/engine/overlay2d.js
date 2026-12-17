@@ -362,7 +362,10 @@ function renderOverlay2D() {
     const fadeOut = u > 0.72 ? 1.0 - smoothstep((u - 0.72) / 0.28) : 1.0;
     const alpha = fadeIn * fadeOut;
     const sc = b.dramatic ? lerp(1.55, 1.0, easeOutCubic(Math.min(1, u * 4.5))) : lerp(1.22, 1.0, easeOutCubic(Math.min(1, u * 5)));
-    const cy = b.dramatic ? h * 0.29 : h * 0.22;
+    const isShortMobile = (typeof mobileControls !== 'undefined' && mobileControls.enabled && window.innerHeight < 520);
+    const cy = isShortMobile
+      ? (b.dramatic ? h * 0.36 : h * 0.31)
+      : (b.dramatic ? h * 0.29 : h * 0.22);
 
     fx2d.save();
     fx2d.globalAlpha = clamp(alpha, 0, 1);
