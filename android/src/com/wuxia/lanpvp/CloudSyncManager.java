@@ -120,42 +120,63 @@ public final class CloudSyncManager {
         return deleteRecursive(syncDir);
     }
 
-    public static String buildZipUrl(String repo, String branch, String mirrorPrefix) {
-        String raw = "https://codeload.github.com/" + repo + "/zip/refs/heads/" + branch;
+    public static String applyMirror(String rawUrl, String mirrorPrefix) {
         String m = mirrorPrefix != null ? mirrorPrefix.trim() : "";
-        if (m.isEmpty()) return raw;
-        return m.endsWith("/") ? (m + raw) : (m + "/" + raw);
+        if (m.isEmpty()) return rawUrl;
+        return m.endsWith("/") ? (m + rawUrl) : (m + "/" + rawUrl);
+    }
+
+    public static String buildZipUrl(String repo, String branch, String mirrorPrefix) {
+        return applyMirror("https://codeload.github.com/" + repo + "/zip/refs/heads/" + branch, mirrorPrefix);
     }
 
     /**
-     * 同步前云端连通性测试：分别检测 GitHub Commit API 与代码包下载通道延迟与最新提交
+     * 同步前云端连通性测试：优先探测无 API 限流且支持镜像的 commits/<branch>.atom，失败回退 GitHub API，并验证代码包下载通道
      */
     public static ConnectivityResult testConnectivity(String repo, String branch, String mirrorPrefix) {
         ConnectivityResult res = new ConnectivityResult();
         String r = (repo == null || repo.trim().isEmpty()) ? DEFAULT_REPO : repo.trim();
         String b = (branch == null || branch.trim().isEmpty()) ? DEFAULT_BRANCH : branch.trim();
+        String atomUrl = applyMirror("https://github.com/" + r + "/commits/" + b + ".atom", mirrorPrefix);
         String apiUrl = "https://api.github.com/repos/" + r + "/commits/" + b;
         String zipUrl = buildZipUrl(r, b, mirrorPrefix);
 
-        // 1. 探测 GitHub Commits API（获取云端最新提交 SHA / 时间 / 说明）
+        // 1. 优先读取无匿名限流且兼容镜像前缀的 Atom 提交源
         long t0 = System.currentTimeMillis();
         try {
-            HttpResp resp = httpGet(apiUrl, "GET", 10000, null);
+            HttpResp resp = httpGet(atomUrl, "GET", 10000, null);
             res.apiMs = System.currentTimeMillis() - t0;
             if (resp.code == 200) {
-                VersionInfo rv = parseGithubCommitApi(new String(resp.body, StandardCharsets.UTF_8), r, b);
+                VersionInfo rv = parseAtomFeed(new String(resp.body, StandardCharsets.UTF_8), r, b);
                 if (rv != null && !rv.commit.isEmpty()) {
                     res.apiOk = true;
                     res.remoteVersion = rv;
-                } else {
-                    res.error = "GitHub API 响应格式异常";
                 }
-            } else {
-                res.error = "GitHub API 返回 HTTP " + resp.code;
             }
         } catch (Exception e) {
             res.apiMs = System.currentTimeMillis() - t0;
-            res.error = "GitHub API 不可达：" + friendlyErr(e);
+            res.error = "版本通道不可达：" + friendlyErr(e);
+        }
+
+        // 1b. 若 Atom 未成功，回退 GitHub Commits API
+        if (!res.apiOk) {
+            long tApi = System.currentTimeMillis();
+            try {
+                HttpResp resp = httpGet(apiUrl, "GET", 10000, null);
+                res.apiMs = System.currentTimeMillis() - tApi;
+                if (resp.code == 200) {
+                    VersionInfo rv = parseGithubCommitApi(new String(resp.body, StandardCharsets.UTF_8), r, b);
+                    if (rv != null && !rv.commit.isEmpty()) {
+                        res.apiOk = true;
+                        res.remoteVersion = rv;
+                        res.error = "";
+                    }
+                } else if (res.error.isEmpty()) {
+                    res.error = "GitHub API 返回 HTTP " + resp.code;
+                }
+            } catch (Exception e) {
+                if (res.error.isEmpty()) res.error = "GitHub API 不可达：" + friendlyErr(e);
+            }
         }
 
         // 2. 探测代码 ZIP 下载通道（支持镜像前缀）
@@ -386,6 +407,31 @@ public final class CloudSyncManager {
         if (!rp.isEmpty()) v.repo = rp;
         if (!src.isEmpty()) v.source = src;
         if (!sa.isEmpty()) v.syncedAt = sa;
+        return v;
+    }
+
+    private static VersionInfo parseAtomFeed(String xml, String repo, String branch) {
+        if (xml == null || xml.isEmpty()) return null;
+        Matcher em = Pattern.compile("<entry>([\\s\\S]*?)</entry>", Pattern.CASE_INSENSITIVE).matcher(xml);
+        if (!em.find()) return null;
+        String entry = em.group(1);
+        Matcher sm = Pattern.compile("Commit/([0-9a-fA-F]{7,40})").matcher(entry);
+        if (!sm.find()) return null;
+        String sha = sm.group(1);
+        VersionInfo v = new VersionInfo();
+        v.commit = sha;
+        v.shortCommit = sha.length() >= 7 ? sha.substring(0, 7) : sha;
+        v.repo = repo;
+        v.branch = branch;
+        v.source = "cloud";
+        Matcher um = Pattern.compile("<updated>([^<]+)</updated>", Pattern.CASE_INSENSITIVE).matcher(entry);
+        if (um.find()) v.date = um.group(1).trim();
+        Matcher tm = Pattern.compile("<title[^>]*>([\\s\\S]*?)</title>", Pattern.CASE_INSENSITIVE).matcher(entry);
+        if (tm.find()) {
+            v.message = tm.group(1)
+                .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\"").replace("&#39;", "'").trim();
+        }
         return v;
     }
 

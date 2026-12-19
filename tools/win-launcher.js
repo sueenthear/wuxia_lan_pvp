@@ -239,11 +239,32 @@ function extractZipEntries(zipBuf) {
   return entries;
 }
 
+function parseAtomLatestCommit(xml) {
+  const entryMatch = xml.match(/<entry>([\s\S]*?)<\/entry>/i);
+  if (!entryMatch) return null;
+  const block = entryMatch[1];
+  const shaMatch = block.match(/Commit\/([0-9a-f]{7,40})/i);
+  if (!shaMatch) return null;
+  const sha = shaMatch[1];
+  const updMatch = block.match(/<updated>([^<]+)<\/updated>/i);
+  const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = (titleMatch ? titleMatch[1] : '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .trim();
+  return {
+    commit: sha,
+    shortCommit: sha.slice(0, 7),
+    date: updMatch ? updMatch[1].trim() : '',
+    message: title
+  };
+}
+
 async function testCloudConnectivity(cfg) {
+  const atomRaw = `https://github.com/${cfg.repo}/commits/${encodeURIComponent(cfg.branch)}.atom`;
+  const atomUrl = buildTargetUrl(atomRaw, cfg, true);
   const apiRaw = `https://api.github.com/repos/${cfg.repo}/commits/${encodeURIComponent(cfg.branch)}`;
   const zipRaw = `https://codeload.github.com/${cfg.repo}/zip/refs/heads/${encodeURIComponent(cfg.branch)}`;
   const zipUrl = buildTargetUrl(zipRaw, cfg, true);
-  // GitHub API 仅支持直连或 HTTP 代理；若未配代理但配了镜像，先直连探测 API
   const result = {
     ok: false,
     apiOk: false,
@@ -254,26 +275,44 @@ async function testCloudConnectivity(cfg) {
     error: ''
   };
 
+  // 1. 优先读取无 API 限流且支持镜像前缀的 commits/<branch>.atom，失败再回退 api.github.com
   const t0 = Date.now();
   try {
-    const r = await httpRequest(apiRaw, { method: 'GET', proxy: cfg.proxy, timeoutMs: 12000 });
+    const r = await httpRequest(atomUrl, { method: 'GET', proxy: cfg.proxy, timeoutMs: 12000 });
     result.apiMs = Date.now() - t0;
     if (r.statusCode === 200) {
-      const j = JSON.parse(r.body.toString('utf8'));
-      const sha = j.sha || '';
-      result.apiOk = !!sha;
-      result.remoteCommit = {
-        commit: sha,
-        shortCommit: sha.slice(0, 7),
-        date: (j.commit && j.commit.committer && j.commit.committer.date) || '',
-        message: ((j.commit && j.commit.message) || '').split('\n')[0]
-      };
-    } else {
-      result.error = `GitHub API 返回 HTTP ${r.statusCode}`;
+      const parsed = parseAtomLatestCommit(r.body.toString('utf8'));
+      if (parsed && parsed.commit) {
+        result.apiOk = true;
+        result.remoteCommit = parsed;
+      }
     }
   } catch (e) {
     result.apiMs = Date.now() - t0;
-    result.error = `GitHub API 不可达：${e.message}`;
+    result.error = `版本查询通道不可达：${e.message}`;
+  }
+
+  if (!result.apiOk) {
+    const tApi = Date.now();
+    try {
+      const r = await httpRequest(apiRaw, { method: 'GET', proxy: cfg.proxy, timeoutMs: 10000 });
+      result.apiMs = Date.now() - tApi;
+      if (r.statusCode === 200) {
+        const j = JSON.parse(r.body.toString('utf8'));
+        const sha = j.sha || '';
+        result.apiOk = !!sha;
+        result.remoteCommit = {
+          commit: sha,
+          shortCommit: sha.slice(0, 7),
+          date: (j.commit && j.commit.committer && j.commit.committer.date) || '',
+          message: ((j.commit && j.commit.message) || '').split('\n')[0]
+        };
+      } else if (!result.error) {
+        result.error = `GitHub API 返回 HTTP ${r.statusCode}`;
+      }
+    } catch (e) {
+      if (!result.error) result.error = `GitHub API 不可达：${e.message}`;
+    }
   }
 
   const t1 = Date.now();
@@ -291,6 +330,7 @@ async function testCloudConnectivity(cfg) {
   }
 
   result.ok = result.zipOk && (result.apiOk || !!cfg.mirrorPrefix);
+  if (result.ok) result.error = '';
   return result;
 }
 
