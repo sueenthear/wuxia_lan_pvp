@@ -8,11 +8,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.InputType;
@@ -29,6 +32,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -44,9 +51,11 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
     public static final String KEY_LAST_URL = "last_url";
     public static final String KEY_HISTORY = "url_history";
     public static final String KEY_PORT = "server_port";
+    public static final String KEY_MIRROR = "sync_mirror_prefix";
     public static final String DEFAULT_ONLINE_URL = "https://sueenthear.github.io/wuxia_lan_pvp/?mode=solo";
 
     private static final int REQ_NOTIF_PERM = 7102;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
 
     private TextView tvServerStatus;
     private EditText etPort;
@@ -64,6 +73,17 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
     private EditText etUrl;
     private CheckBox cbAutoStart;
     private LinearLayout historyRow;
+
+    private TextView tvLocalVersion;
+    private TextView tvCloudStatus;
+    private EditText etMirrorPrefix;
+    private Button btnTestCloud;
+    private Button btnSyncCloud;
+    private Button btnResetBuiltin;
+    private volatile boolean syncBusy = false;
+    private CloudSyncManager.VersionInfo lastRemoteVer = null;
+    private String lastTestedMirror = null;
+    private boolean lastConnOk = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -131,7 +151,7 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("v7.1 · 安卓 60Hz 局域网服务端 & 横屏全屏浏览器");
+        sub.setText("launcher_v1 · 安卓 60Hz 服务端 · 云端热同步 · 横屏浏览器");
         sub.setTextColor(Color.parseColor("#8FE8DA"));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         sub.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -413,6 +433,132 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         rtLp.topMargin = dp(8);
         romTip.setLayoutParams(rtLp);
         cardKeepAlive.addView(romTip);
+
+        // ====================================================================
+        // 卡片 4：本地游戏代码提交版本、云端连通性测试与一键云端热同步
+        // ====================================================================
+        LinearLayout cardSync = createCard("本地游戏代码版本 · 云端连通测试与热同步");
+        root.addView(cardSync);
+
+        tvLocalVersion = new TextView(this);
+        tvLocalVersion.setTextColor(Color.parseColor("#E6FFF8"));
+        tvLocalVersion.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        tvLocalVersion.setBackgroundResource(R.drawable.bg_input);
+        tvLocalVersion.setPadding(dp(10), dp(8), dp(10), dp(8));
+        cardSync.addView(tvLocalVersion);
+
+        TextView tvMirrorLbl = new TextView(this);
+        tvMirrorLbl.setText("云端源 / 加速镜像前缀（留空为 GitHub 直连，国内可点下方镜像快捷填充）：");
+        tvMirrorLbl.setTextColor(Color.parseColor("#A8C5D0"));
+        tvMirrorLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        LinearLayout.LayoutParams mlLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlLp.topMargin = dp(8);
+        mlLp.bottomMargin = dp(4);
+        tvMirrorLbl.setLayoutParams(mlLp);
+        cardSync.addView(tvMirrorLbl);
+
+        etMirrorPrefix = new EditText(this);
+        etMirrorPrefix.setBackgroundResource(R.drawable.bg_input);
+        etMirrorPrefix.setTextColor(Color.parseColor("#F4EFE2"));
+        etMirrorPrefix.setHintTextColor(Color.parseColor("#75899E"));
+        etMirrorPrefix.setHint("留空直连 GitHub，或填镜像前缀如 https://gh-proxy.com/");
+        etMirrorPrefix.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        etMirrorPrefix.setSingleLine(true);
+        etMirrorPrefix.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        etMirrorPrefix.setPadding(dp(10), dp(8), dp(10), dp(8));
+        etMirrorPrefix.setText(prefs().getString(KEY_MIRROR, ""));
+        cardSync.addView(etMirrorPrefix);
+
+        LinearLayout mirrorPresetRow = new LinearLayout(this);
+        mirrorPresetRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams mpLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mpLp.topMargin = dp(6);
+        mirrorPresetRow.setLayoutParams(mpLp);
+
+        Button btnMirrorDirect = makeSmallBtn("GitHub直连", R.drawable.bg_btn_subtle, "#FFE69B");
+        btnMirrorDirect.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                etMirrorPrefix.setText("");
+                prefs().edit().putString(KEY_MIRROR, "").apply();
+                lastConnOk = false;
+            }
+        });
+        Button btnMirrorGhProxy = makeSmallBtn("gh-proxy镜像", R.drawable.bg_btn_subtle, "#9BF7E8");
+        btnMirrorGhProxy.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                etMirrorPrefix.setText("https://gh-proxy.com/");
+                prefs().edit().putString(KEY_MIRROR, "https://gh-proxy.com/").apply();
+                lastConnOk = false;
+            }
+        });
+        Button btnMirrorGhFast = makeSmallBtn("ghfast镜像", R.drawable.bg_btn_subtle, "#9BF7E8");
+        btnMirrorGhFast.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                etMirrorPrefix.setText("https://ghfast.top/");
+                prefs().edit().putString(KEY_MIRROR, "https://ghfast.top/").apply();
+                lastConnOk = false;
+            }
+        });
+        addWeighted(mirrorPresetRow, btnMirrorDirect, 1f, dp(6));
+        addWeighted(mirrorPresetRow, btnMirrorGhProxy, 1f, dp(6));
+        addWeighted(mirrorPresetRow, btnMirrorGhFast, 1f, 0);
+        cardSync.addView(mirrorPresetRow);
+
+        tvCloudStatus = new TextView(this);
+        tvCloudStatus.setText("提示：建议先点击「测试云端连通性」，查看网络延迟与云端最新提交后再同步。");
+        tvCloudStatus.setTextColor(Color.parseColor("#B8CAD6"));
+        tvCloudStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        LinearLayout.LayoutParams csLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        csLp.topMargin = dp(8);
+        csLp.bottomMargin = dp(8);
+        tvCloudStatus.setLayoutParams(csLp);
+        cardSync.addView(tvCloudStatus);
+
+        LinearLayout syncBtnRow = new LinearLayout(this);
+        syncBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        btnTestCloud = makeSmallBtn("测试云端连通性", R.drawable.bg_btn_jade, "#E6FFFB");
+        btnTestCloud.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runCloudConnectivityTest();
+            }
+        });
+
+        btnSyncCloud = makeSmallBtn("向云端同步更新", R.drawable.bg_btn_primary, "#FFF6DF");
+        btnSyncCloud.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runCloudSync();
+            }
+        });
+
+        addWeighted(syncBtnRow, btnTestCloud, 1f, dp(8));
+        addWeighted(syncBtnRow, btnSyncCloud, 1f, 0);
+        cardSync.addView(syncBtnRow);
+
+        btnResetBuiltin = makeSmallBtn("还原为 APK 内置游戏代码", R.drawable.bg_btn_subtle, "#FFB8A8");
+        LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(34));
+        rbLp.topMargin = dp(6);
+        btnResetBuiltin.setLayoutParams(rbLp);
+        btnResetBuiltin.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (syncBusy) return;
+                CloudSyncManager.resetToBuiltin(getSyncDir());
+                Toast.makeText(MainActivity.this, "已还原为 APK 内置版本", Toast.LENGTH_SHORT).show();
+                hotRestartServerIfRunning();
+                refreshLocalVersionView();
+            }
+        });
+        cardSync.addView(btnResetBuiltin);
 
         setContentView(scroll);
     }
@@ -763,5 +909,177 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
 
         refreshLanList();
         refreshHistoryChips();
+        refreshLocalVersionView();
+    }
+
+    private File getSyncDir() {
+        return new File(getFilesDir(), "game_sync");
+    }
+
+    private AssetProvider getBuiltinAssetProvider() {
+        final AssetManager am = getAssets();
+        return new AssetProvider() {
+            @Override
+            public byte[] readAsset(String assetPath) throws IOException {
+                InputStream is = null;
+                try {
+                    is = am.open(assetPath);
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+                    return bos.toByteArray();
+                } finally {
+                    if (is != null) try { is.close(); } catch (IOException ignored) {}
+                }
+            }
+        };
+    }
+
+    private void refreshLocalVersionView() {
+        CloudSyncManager.VersionInfo v = CloudSyncManager.readLocalVersion(getSyncDir(), getBuiltinAssetProvider());
+        boolean isSynced = CloudSyncManager.hasSyncedOverlay(getSyncDir());
+        String srcTag = isSynced ? "已云端同步" : "APK 内置基线";
+        String datePart = (v.date != null && v.date.length() >= 19)
+            ? v.date.substring(0, 19).replace('T', ' ')
+            : (v.date != null ? v.date : "");
+        String msgPart = (v.message != null && !v.message.isEmpty()) ? v.message : "无提交说明";
+        tvLocalVersion.setText(
+            "本地代码提交：" + v.shortCommit + "  [" + srcTag + "]\n"
+            + (datePart.isEmpty() ? "" : ("提交时间：" + datePart + "\n"))
+            + "提交说明：" + msgPart
+        );
+        if (btnResetBuiltin != null) {
+            btnResetBuiltin.setVisibility(isSynced ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void setSyncButtonsEnabled(boolean enabled) {
+        syncBusy = !enabled;
+        if (btnTestCloud != null) btnTestCloud.setEnabled(enabled);
+        if (btnSyncCloud != null) btnSyncCloud.setEnabled(enabled);
+        if (btnResetBuiltin != null) btnResetBuiltin.setEnabled(enabled);
+    }
+
+    private void hotRestartServerIfRunning() {
+        if (!WuxiaServerService.isRunning()) return;
+        int port = WuxiaServerService.getActivePort();
+        Intent ri = new Intent(this, WuxiaServerService.class);
+        ri.setAction(WuxiaServerService.ACTION_RESTART);
+        ri.putExtra(WuxiaServerService.EXTRA_PORT, port);
+        ri.putExtra(WuxiaServerService.EXTRA_WANT_OVERLAY, WuxiaServerService.isOverlayVisible() || WuxiaServerService.canDrawOverlays(this));
+        startServiceCompat(ri);
+    }
+
+    private void runCloudConnectivityTest() {
+        if (syncBusy) return;
+        final String mirror = etMirrorPrefix.getText().toString().trim();
+        prefs().edit().putString(KEY_MIRROR, mirror).apply();
+        setSyncButtonsEnabled(false);
+        tvCloudStatus.setTextColor(Color.parseColor("#FFE69B"));
+        tvCloudStatus.setText("正在测试云端连通性（GitHub API + 代码包通道）...");
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final CloudSyncManager.VersionInfo local = CloudSyncManager.readLocalVersion(getSyncDir(), getBuiltinAssetProvider());
+                final CloudSyncManager.ConnectivityResult r = CloudSyncManager.testConnectivity(
+                    CloudSyncManager.DEFAULT_REPO, CloudSyncManager.DEFAULT_BRANCH, mirror);
+                uiHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        lastTestedMirror = mirror;
+                        lastConnOk = r.ok;
+                        lastRemoteVer = r.remoteVersion;
+                        setSyncButtonsEnabled(true);
+
+                        StringBuilder sb = new StringBuilder();
+                        sb.append("API 通道：").append(r.apiOk ? ("✓ 连通 (" + r.apiMs + "ms)") : ("✕ 不可达 (" + r.apiMs + "ms)")).append("\n");
+                        sb.append("代码包通道：").append(r.zipOk ? ("✓ 连通 (" + r.zipMs + "ms)") : ("✕ 不可达 (" + r.zipMs + "ms)"));
+                        if (r.remoteVersion != null) {
+                            boolean same = r.remoteVersion.commit.equals(local.commit);
+                            sb.append("\n云端最新：").append(r.remoteVersion.shortCommit).append(" - ").append(r.remoteVersion.message);
+                            sb.append("\n对比结果：").append(same ? "✓ 本地已是最新提交！" : "★ 发现云端新提交，可点击右侧按钮同步！");
+                        } else if (r.ok) {
+                            sb.append("\n镜像下载通道已通，可直接点击右侧按钮从云端拉取最新代码！");
+                        } else if (!r.error.isEmpty()) {
+                            sb.append("\n失败原因：").append(r.error).append("（建议切换上方加速镜像再测）");
+                        }
+                        tvCloudStatus.setText(sb.toString());
+                        tvCloudStatus.setTextColor(Color.parseColor(r.ok ? "#6EF5DD" : "#FF9B85"));
+                    }
+                });
+            }
+        }, "Wuxia-Cloud-Test").start();
+    }
+
+    private void runCloudSync() {
+        if (syncBusy) return;
+        final String mirror = etMirrorPrefix.getText().toString().trim();
+        prefs().edit().putString(KEY_MIRROR, mirror).apply();
+        setSyncButtonsEnabled(false);
+        tvCloudStatus.setTextColor(Color.parseColor("#FFE69B"));
+        tvCloudStatus.setText("同步前自动检测云端连通性...");
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    CloudSyncManager.VersionInfo remoteHint = lastRemoteVer;
+                    // 若尚未测通或更换了镜像，先执行同步前连通性检查
+                    if (!lastConnOk || !mirror.equals(lastTestedMirror)) {
+                        CloudSyncManager.ConnectivityResult cr = CloudSyncManager.testConnectivity(
+                            CloudSyncManager.DEFAULT_REPO, CloudSyncManager.DEFAULT_BRANCH, mirror);
+                        lastTestedMirror = mirror;
+                        lastConnOk = cr.ok;
+                        lastRemoteVer = cr.remoteVersion;
+                        remoteHint = cr.remoteVersion;
+                        if (!cr.ok) {
+                            throw new IOException("云端连通性测试未通过：" + cr.error + "（请先切换加速镜像并测试连通性）");
+                        }
+                    }
+
+                    final CloudSyncManager.VersionInfo synced = CloudSyncManager.syncFromCloud(
+                        getSyncDir(),
+                        CloudSyncManager.DEFAULT_REPO,
+                        CloudSyncManager.DEFAULT_BRANCH,
+                        mirror,
+                        remoteHint,
+                        new CloudSyncManager.ProgressCallback() {
+                            @Override
+                            public void onProgress(final String stageText) {
+                                uiHandler.post(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        tvCloudStatus.setText(stageText);
+                                    }
+                                });
+                            }
+                        }
+                    );
+
+                    uiHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            setSyncButtonsEnabled(true);
+                            tvCloudStatus.setTextColor(Color.parseColor("#6EF5DD"));
+                            tvCloudStatus.setText("✓ 云端同步完成！当前本地版本：" + synced.shortCommit + " - " + synced.message);
+                            refreshLocalVersionView();
+                            hotRestartServerIfRunning();
+                            Toast.makeText(MainActivity.this, "已同步云端最新代码 (" + synced.shortCommit + ")！", Toast.LENGTH_LONG).show();
+                        }
+                    });
+                } catch (final Exception ex) {
+                    uiHandler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            setSyncButtonsEnabled(true);
+                            tvCloudStatus.setTextColor(Color.parseColor("#FF9B85"));
+                            tvCloudStatus.setText("✕ 同步失败：" + (ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName()));
+                        }
+                    });
+                }
+            }
+        }, "Wuxia-Cloud-Sync").start();
     }
 }

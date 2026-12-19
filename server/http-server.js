@@ -28,6 +28,17 @@ function createWuxiaServer({ port, bindHost, publicDir, roomManager }) {
   const server = http.createServer((req, res) => {
     const cleanUrl = (req.url || '/').split('?')[0];
 
+    if (cleanUrl === '/api/version') {
+      const vf = path.resolve(resolvedPublicDir, '..', 'version.json');
+      let vObj = { commit: 'local-dev', shortCommit: 'local', message: '源码直跑模式' };
+      try {
+        if (fs.existsSync(vf)) vObj = JSON.parse(fs.readFileSync(vf, 'utf8'));
+      } catch (_) {}
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(vObj));
+      return;
+    }
+
     if (cleanUrl === '/api/info') {
       const addrs = getLanAddresses(port);
       const urls = addrs.map(a => a.url);

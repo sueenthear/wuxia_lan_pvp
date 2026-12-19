@@ -20,7 +20,8 @@ const ANDROID_DIR = path.join(ROOT, 'android');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DIST_DIR = path.join(ROOT, 'dist');
 const BUILD_DIR = path.join(DIST_DIR, '.android-build');
-const OUT_APK = path.join(DIST_DIR, 'wuxia-android-v7.1.apk');
+const OUT_APK = path.join(DIST_DIR, 'wuxia-launcher-android-v1.apk');
+const PREBUILT_ENGINE = path.join(ANDROID_DIR, 'prebuilt', 'server-engine-es5.js');
 
 // 解析参数
 const args = process.argv.slice(2);
@@ -130,7 +131,37 @@ const es5Res = babel.transformSync(fs.readFileSync(engineEs2015, 'utf8'), {
 });
 const engineOut = path.join(assetsDir, 'server-engine.js');
 fs.writeFileSync(engineOut, es5Res.code, 'utf8');
+// 同时同步一份到 android/prebuilt/server-engine-es5.js，供手机端日后从 GitHub 云端热同步 60Hz 后端引擎！
+fs.mkdirSync(path.dirname(PREBUILT_ENGINE), { recursive: true });
+fs.writeFileSync(PREBUILT_ENGINE, es5Res.code, 'utf8');
 console.log(`  server-engine.js: ${(fs.statSync(engineOut).size / 1024).toFixed(1)} KB`);
+
+// 1.5 写入当前真实 Git 提交版本信息 -> assets/version.json
+function getGitVersionMeta() {
+  try {
+    const out = execFileSync('git', ['log', '-1', '--format=%H%n%h%n%cI%n%s'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    const [commit, shortCommit, date, message] = out.split(/\r?\n/);
+    return {
+      commit: commit || 'unknown',
+      shortCommit: shortCommit || 'unknown',
+      date: date || new Date().toISOString(),
+      message: message || '',
+      branch: 'main',
+      repo: 'sueenthear/wuxia_lan_pvp',
+      launcherVersion: 'launcher_v1',
+      source: 'builtin'
+    };
+  } catch (_) {
+    return {
+      commit: 'unknown', shortCommit: 'unknown', date: new Date().toISOString(),
+      message: 'local build', branch: 'main', repo: 'sueenthear/wuxia_lan_pvp',
+      launcherVersion: 'launcher_v1', source: 'builtin'
+    };
+  }
+}
+const verMeta = getGitVersionMeta();
+fs.writeFileSync(path.join(assetsDir, 'version.json'), JSON.stringify(verMeta, null, 2), 'utf8');
+console.log(`  Embedded version.json: ${verMeta.shortCommit} (${verMeta.message})`);
 
 // 2. 拷贝全量 public/** 前端静态资源 -> assets/public/
 console.log('[APK 2/6] Copying public/ frontend assets...');
@@ -151,8 +182,8 @@ run(aapt2, [
   '--java', genDir,
   '--min-sdk-version', '24',
   '--target-sdk-version', '34',
-  '--version-code', '710',
-  '--version-name', '7.1',
+  '--version-code', '720',
+  '--version-name', 'launcher_v1',
   '-o', unsignedApk,
   resFlatZip
 ]);

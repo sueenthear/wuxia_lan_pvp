@@ -31,6 +31,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -44,6 +45,7 @@ import java.util.List;
 public class WuxiaServerService extends Service {
 
     public static final String ACTION_START = "com.wuxia.lanpvp.action.START";
+    public static final String ACTION_RESTART = "com.wuxia.lanpvp.action.RESTART";
     public static final String ACTION_STOP = "com.wuxia.lanpvp.action.STOP";
     public static final String ACTION_SHOW_OVERLAY = "com.wuxia.lanpvp.action.SHOW_OVERLAY";
     public static final String ACTION_HIDE_OVERLAY = "com.wuxia.lanpvp.action.HIDE_OVERLAY";
@@ -124,12 +126,13 @@ public class WuxiaServerService extends Service {
 
         final int targetPort = intent != null ? intent.getIntExtra(EXTRA_PORT, sPort) : sPort;
         final boolean wantOverlay = intent == null || intent.getBooleanExtra(EXTRA_WANT_OVERLAY, true);
+        final boolean forceRestart = ACTION_RESTART.equals(action);
 
         // Android 8+/14+ 必须在 onStartCommand 立即调用 startForeground，避免超时异常
         sPort = targetPort;
         startAsForeground(buildNotification("正在启动 60Hz 权威服务端..."));
 
-        if (server != null && server.isRunning() && server.getPort() == targetPort) {
+        if (!forceRestart && server != null && server.isRunning() && server.getPort() == targetPort) {
             if (wantOverlay) showFloatingWindow();
             updateNotification();
             notifyUi();
@@ -157,7 +160,7 @@ public class WuxiaServerService extends Service {
                 try {
                     acquireLocks();
                     final AssetManager am = getAssets();
-                    AssetProvider provider = new AssetProvider() {
+                    AssetProvider builtinProvider = new AssetProvider() {
                         @Override
                         public byte[] readAsset(String assetPath) throws IOException {
                             InputStream is = null;
@@ -175,6 +178,9 @@ public class WuxiaServerService extends Service {
                             }
                         }
                     };
+                    // 优先读取已云端热同步的代码目录，未同步文件自动回退 APK 内置版本
+                    File syncDir = new File(getFilesDir(), "game_sync");
+                    AssetProvider provider = CloudSyncManager.createLayeredAssets(syncDir, builtinProvider);
 
                     WuxiaHttpWsServer srv = new WuxiaHttpWsServer(port, provider, new WuxiaHttpWsServer.StatusListener() {
                         @Override

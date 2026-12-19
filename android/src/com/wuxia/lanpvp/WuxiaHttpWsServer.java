@@ -196,6 +196,18 @@ public final class WuxiaHttpWsServer {
         int q = rawTarget.indexOf('?');
         String cleanUrl = q >= 0 ? rawTarget.substring(0, q) : rawTarget;
 
+        if ("/api/version".equals(cleanUrl)) {
+            byte[] vBytes;
+            try {
+                vBytes = assets.readAsset("version.json");
+            } catch (IOException e) {
+                vBytes = "{\"commit\":\"unknown\",\"shortCommit\":\"unknown\",\"source\":\"builtin\"}".getBytes(StandardCharsets.UTF_8);
+            }
+            writeHttpResponse(out, 200, "OK", "application/json; charset=utf-8",
+                vBytes, "no-store", !"HEAD".equals(method));
+            return;
+        }
+
         if ("/api/info".equals(cleanUrl)) {
             List<LanAddressUtil.LanEntry> addrs = LanAddressUtil.getLanAddresses(port);
             String roomsJson = engine != null ? engine.getRoomSummariesJson() : "[]";

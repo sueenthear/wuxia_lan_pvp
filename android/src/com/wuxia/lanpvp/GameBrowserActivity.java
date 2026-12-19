@@ -190,6 +190,12 @@ public class GameBrowserActivity extends Activity {
                 Uri uri = request != null ? request.getUrl() : null;
                 if (uri == null) return false;
                 String scheme = uri.getScheme();
+                if ("wuxia".equalsIgnoreCase(scheme)) {
+                    if ("local-server".equalsIgnoreCase(uri.getHost())) {
+                        startLocalServerAndOpen();
+                    }
+                    return true;
+                }
                 if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme) || "file".equalsIgnoreCase(scheme)) {
                     return false; // 全部在内置 WebView 中打开
                 }
@@ -299,9 +305,8 @@ public class GameBrowserActivity extends Activity {
         btnLocal.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                int p = WuxiaServerService.isRunning() ? WuxiaServerService.getActivePort() : 3600;
-                loadTargetUrl("http://127.0.0.1:" + p);
                 toggleTopBar(false);
+                startLocalServerAndOpen();
             }
         });
         topBar.addView(btnLocal);
@@ -470,21 +475,40 @@ public class GameBrowserActivity extends Activity {
         }, 120);
     }
 
+    private void startLocalServerAndOpen() {
+        int port = WuxiaServerService.isRunning()
+            ? WuxiaServerService.getActivePort()
+            : getSharedPreferences(MainActivity.PREFS_NAME, MODE_PRIVATE).getInt(MainActivity.KEY_PORT, 3600);
+        if (!WuxiaServerService.isRunning()) {
+            Intent si = new Intent(this, WuxiaServerService.class);
+            si.setAction(WuxiaServerService.ACTION_START);
+            si.putExtra(WuxiaServerService.EXTRA_PORT, port);
+            si.putExtra(WuxiaServerService.EXTRA_WANT_OVERLAY, true);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(si);
+            else startService(si);
+            Toast.makeText(this, "正在启动本地 127.0.0.1:" + port + " 服务端...", Toast.LENGTH_SHORT).show();
+        }
+        loadTargetUrl("http://127.0.0.1:" + port);
+    }
+
     private void showFriendlyErrorPage(String url, String desc) {
         String safeUrl = url != null ? url.replace("<", "&lt;").replace(">", "&gt;") : "";
         String safeDesc = desc != null ? desc.replace("<", "&lt;").replace(">", "&gt;") : "";
+        int localPort = WuxiaServerService.isRunning()
+            ? WuxiaServerService.getActivePort()
+            : getSharedPreferences(MainActivity.PREFS_NAME, MODE_PRIVATE).getInt(MainActivity.KEY_PORT, 3600);
         String html = "<!DOCTYPE html><html><head><meta charset='utf-8'>"
             + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<style>body{margin:0;background:#070b14;color:#f0ece2;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;}"
-            + ".box{max-width:440px;padding:22px 26px;background:#101829;border:1px solid #e8c36a88;border-radius:8px;}"
+            + ".box{max-width:460px;padding:22px 26px;background:#101829;border:1px solid #e8c36a88;border-radius:8px;}"
             + "h2{color:#ffe69b;margin:0 0 8px;font-size:20px;}p{color:#b7cbd4;font-size:13px;line-height:1.6;word-break:break-all;}"
-            + "a{display:inline-block;margin:8px 6px 0;padding:8px 18px;border-radius:5px;text-decoration:none;font-weight:700;font-size:13px;}"
+            + "a{display:inline-block;margin:8px 6px 0;padding:9px 18px;border-radius:5px;text-decoration:none;font-weight:700;font-size:13px;}"
             + ".b1{background:#1d6a66;color:#e6fffb;border:1px solid #79f8e4;}.b2{background:#9c2828;color:#fff4dc;border:1px solid #ffd485;}</style></head>"
             + "<body><div class='box'><h2>暂未连上目标地址</h2>"
             + "<p>" + safeUrl + "<br><span style='color:#ff9b85'>" + safeDesc + "</span></p>"
-            + "<p>若连接本机或好友局域网，请确认服务端已启动且处于同一 Wi-Fi / 热点下；也可点击左侧「链」按钮切换链接。</p>"
+            + "<p>网络不通或目标主机未开启时，可直接游玩本机内置 127.0.0.1:" + localPort + " 服务端（离线单人/局域网建房均可）；也可点左侧「链」按钮切换链接。</p>"
             + "<a class='b1' href='" + safeUrl + "'>重新加载</a>"
-            + "<a class='b2' href='" + MainActivity.DEFAULT_ONLINE_URL + "'>改玩在线单机版</a>"
+            + "<a class='b2' href='wuxia://local-server'>游玩本地 127.0.0.1 服务端</a>"
             + "</div></body></html>";
         if (webView != null) {
             webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);

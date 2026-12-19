@@ -2,14 +2,18 @@
 
 零外部依赖的 Node.js 60Hz 权威后端 + 纯 WebGL 3D 武侠局域网双人实时联机 & 单人试炼游戏（**现已支持手机/平板自动设备检测与王者荣耀风格 MOBA 虚拟按键**）。支持 **四张风格迥异的 3D 比武地图**（幽影竹林 / 华山之巅雪景 / 镜湖荷池实时倒影 / 皇家擂台）、**双武器随时切换**（流云剑 ⇄ 惊魂枪）、**四大自选 E 键武学秘技**、**24 招手把手武学引导**，以及局域网 1v1 实时对弈与 **演武木桩 / 常规 AI / 三英战吕布 (1v3) / 海神九考 (9 连战·引血) / 片叶不沾身 (1 血无伤)** 多种单人挑战模式。
 
-## 免安装成品下载（GitHub Releases）
+## 免安装成品下载（GitHub Releases · `launcher_v1`）
 
-前往仓库 [**Releases 页面**](https://github.com/sueenthear/wuxia_lan_pvp/releases/latest) 可直接下载开箱即用的可执行文件：
-- **Windows 独立服务端（`wuxia-server-win-x64.exe`）**：基于 Node.js SEA 内嵌全部 `public/` 前端资源与 60Hz 权威后端，**无需安装 Node.js、无需附带其他文件**，双击即可在局域网开服（支持传参改端口：`wuxia-server-win-x64.exe 3601`）。
-- **Android 二合一安装包（`wuxia-android-v7.1.apk`，Android 7.0+，仅 ~0.75 MB）**：
+前往仓库 [**Releases 页面**](https://github.com/sueenthear/wuxia_lan_pvp/releases/latest) 可直接下载开箱即用的启动器与安装包：
+- **Windows 便携启动器压缩包（`wuxia-launcher-win-x64.zip`）**：内置免安装便携 `node.exe`、`launcher.js` 启动器与独立的 `server/` + `public/` 目录，解压后双击 `启动剑影无双.bat` 即可运行：
+  - 实时展示本地游戏代码 Git 提交版本（`version.json`）；
+  - **支持同步前测试云端连通性**（支持直连、本地 HTTP 代理或 GitHub 加速镜像前缀，展示 API 与代码包通道延迟及云端最新提交对比）；
+  - **支持一键向云端同步最新游戏代码**，直接热更新本地 `public/` 与 `server/`，无需重新下载压缩包。
+- **Android 二合一启动器安装包（`wuxia-launcher-android-v1.apk`，Android 7.0+，仅 ~0.75 MB）**：
   1. **内置同源 60Hz 局域网服务端**：纯 Java HTTP + RFC 6455 WebSocket 搭配 Rhino 运行时直接运行桌面同源 `server/*.js` 引擎，手机连 Wi-Fi 或开热点即可建房与电脑/iPhone/安卓跨端联机，自动识别并一键复制局域网 IP；
   2. **完整后台保活引导**：前台常驻通知 + CPU/Wi-Fi 锁屏保活锁 + **一键引导忽略电池优化白名单** + **可拖拽前台悬浮窗保活胶囊**（点击胶囊可快速进游戏、复制 IP 或停止服务）；
-  3. **内置横屏全屏 WebView 小型浏览器**：强制横屏沉浸式全屏（隐藏状态栏/导航栏并铺满挖孔屏），支持指向任意自定义链接（本机服务 `http://127.0.0.1:3600`、好友局域网 `http://192.168.x.x:3600`、在线单机版或任意网址），点击左侧边缘可拖拽「链」胶囊随时切换链接与历史记录。
+  3. **内置横屏全屏 WebView 小型浏览器**：强制横屏沉浸式全屏（隐藏状态栏/导航栏并铺满挖孔屏），支持指向任意自定义链接（本机服务 `http://127.0.0.1:3600`、好友局域网 `http://192.168.x.x:3600`、在线单机版或任意网址）；**链接失败页面直接引导一键自动拉起并游玩本地 `127.0.0.1` 服务端**；左侧边缘可拖拽「链」胶囊随时切换链接与历史记录；
+  4. **本地提交版本展示 + 同步前云端连通测试 + 一键云端热同步**：支持直连与加速镜像前缀，一键同步云端最新 `public/` 前端与同源 60Hz 后端引擎至私有目录覆盖（自动热重启服务生效，亦可随时还原内置版本）。
 
 ## 服务端环境要求：Node.js 安装指南
 
@@ -102,20 +106,24 @@ wuxia/
 ├── server.js                          # 服务端入口：组装 HTTP/WS/房间管理器与 60Hz 主循环
 ├── start.bat                          # Windows 一键启动脚本
 ├── README.md                          # 说明文档与版本更新日志
-├── tools/                             # 独立构建工具链（无仓库内 node_modules 依赖）
-│   ├── build-win-exe.js               # Node.js SEA 打包脚本 -> dist/wuxia-server-win-x64.exe
-│   └── build-android-apk.js           # Android SDK 直接编译/对齐/签名 -> dist/wuxia-android-v7.1.apk
-├── android/                           # Android 二合一客户端源码（API 24–34，纯 Android SDK + Rhino）
+├── tools/                             # 独立构建工具链与便携启动器（无仓库内 node_modules 依赖）
+│   ├── win-launcher.js                # Windows 便携启动器：本地版本展示 / 连通性测试 / 云端热同步 / 开服
+│   ├── build-win-zip.js               # Windows 便携压缩包打包脚本 -> dist/wuxia-launcher-win-x64.zip
+│   ├── build-win-exe.js               # Node.js SEA 单文件打包脚本 -> dist/wuxia-server-win-x64.exe
+│   └── build-android-apk.js           # Android SDK 直接编译/对齐/签名 -> dist/wuxia-launcher-android-v1.apk
+├── android/                           # Android 二合一启动器源码（API 24–34，纯 Android SDK + Rhino）
 │   ├── AndroidManifest.xml            # 权限声明（前台服务/悬浮窗保活/电池优化白名单/网络）与横屏浏览器配置
+│   ├── prebuilt/server-engine-es5.js  # 预编译同源 ES5 60Hz 引擎（供安卓端云端热同步）
 │   ├── res/                           # 水墨矢量图标、卡片/按钮/悬浮胶囊样式与全屏主题
 │   └── src/com/wuxia/lanpvp/
-│       ├── AssetProvider.java         # 资源读取抽象层（APK AssetManager / JVM 测试复用）
+│       ├── AssetProvider.java         # 资源读取抽象层（APK AssetManager / 云同步覆盖 / JVM 测试复用）
+│       ├── CloudSyncManager.java      # 本地提交版本读取、同步前云端连通测试与原子云端代码热同步
 │       ├── LanAddressUtil.java        # Android Wi-Fi / 热点 / 以太网 IPv4 智能分类与排序
 │       ├── WuxiaJsEngine.java         # Rhino 1.7.15.1 单线程 60Hz 同源权威 JS 引擎宿主
-│       ├── WuxiaHttpWsServer.java     # 零依赖纯 Java HTTP 静态分发 + /api/info + RFC 6455 WebSocket 服务端
+│       ├── WuxiaHttpWsServer.java     # 零依赖纯 Java HTTP 静态分发 + /api/info + /api/version + RFC 6455 WS
 │       ├── WuxiaServerService.java    # 前台服务 + WakeLock/WifiLock + 可拖拽前台悬浮窗保活胶囊
-│       ├── MainActivity.java          # 控制台：服务端启停 / LAN IP 复制 / 保活权限引导 / 浏览器链接入口
-│       └── GameBrowserActivity.java   # 强制横屏沉浸式全屏 WebView 小型浏览器（支持指向任意链接）
+│       ├── MainActivity.java          # 控制台：版本与云同步 / 服务端启停 / LAN IP 复制 / 保活引导 / 浏览器入口
+│       └── GameBrowserActivity.java   # 强制横屏沉浸式全屏 WebView 浏览器（断网直导本地 127.0.0.1 服务端）
 ├── server/                            # Node.js 权威后端模块（CommonJS）
 │   ├── ws-client.js                   # 纯 Node RFC 6455 WebSocket 帧编解码与连接封装
 │   ├── lan-discovery.js               # 本机多网卡/局域网 IP 智能分类与优先级排序
@@ -160,7 +168,13 @@ wuxia/
 
 ## 历次版本更新日志
 
-### v7.1.1（当前版本 · Windows 独立 EXE、Android 服务端/横屏浏览器二合一 APK 与手机滑步断蓄）
+### launcher_v1（当前版本 · 双端版本展示 / 连通测试 / 云端热同步、安卓错误页直导本地服 & Windows 便携 ZIP）
+- **修复安卓浏览器连接失败引导（[GameBrowserActivity.java](android/src/com/wuxia/lanpvp/GameBrowserActivity.java)）**：目标地址无法访问（如离线或外网受限）时，兜底按钮改为 **「游玩本地 127.0.0.1 服务端」**，点击后自动拉起内置 60Hz 服务端并无缝载入游戏；顶部「本机」按钮同步支持自动启动本地服务。
+- **双端本地游戏代码版本展示、同步前连通性测试与一键云端热同步**：
+  - **Android 端（[CloudSyncManager.java](android/src/com/wuxia/lanpvp/CloudSyncManager.java) / [MainActivity.java](android/src/com/wuxia/lanpvp/MainActivity.java)）**：控制台实时展示当前本地 Git 提交版本（Commit SHA / 时间 / 提交说明 / 内置或云同步状态）；支持切换 GitHub 直连或加速镜像前缀、一键**测试云端连通性**（实测 API 与代码包通道延迟并展示云端最新提交对比），测通后可一键热更新本地 `public/` 与同源 ES5 引擎（原子目录替换、自动热重启运行中的服务端，并支持一键还原 APK 内置版本）。
+  - **Windows 端改为便携 ZIP 启动包（[win-launcher.js](tools/win-launcher.js) / [build-win-zip.js](tools/build-win-zip.js)）**：发布 `wuxia-launcher-win-x64.zip`（内含便携 `node.exe` + `启动剑影无双.bat` + `launcher.js` + 独立可热更新的 `server/` 与 `public/`），支持查看本地提交版本、配置直连/本地代理/镜像、同步前测试连通性并一键拉取云端最新代码覆盖更新。
+
+### v7.1.1（Windows 独立 EXE、Android 服务端/横屏浏览器二合一 APK 与手机滑步断蓄）
 - **Windows 免安装服务端 EXE（[build-win-exe.js](tools/build-win-exe.js)）**：使用 Node.js 24 原生 SEA 将服务端与全部 22 个前端文件打包进单个 `wuxia-server-win-x64.exe`，零依赖双击即开。
 - **Android 服务端 + 保活 + 横屏全屏内置 WebView 浏览器 APK（[android/](android/) / [build-android-apk.js](tools/build-android-apk.js)）**：
   - 纯 Java HTTP + RFC 6455 WebSocket 服务端通过 Rhino 解释模式直接运行与桌面 100% 同源的 60Hz 权威引擎，实测可与 PC / 手机跨端流畅联机。
