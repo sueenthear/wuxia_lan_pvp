@@ -530,6 +530,7 @@ class ServerFighter {
     if ((!this.canAct() && !canCancelHeavy) || !this.canDash()) return false;
     const cancelledHeavy = canCancelHeavy;
     this.holdingHeavy = false;
+    if (cancelledHeavy) this.room.emit({ k: 'sfx', fn: 'stopChargeHum', target: this.role });
     let fx, fz;
     if (this.freeAimYaw !== null) {
       fx = Math.sin(this.freeAimYaw); fz = Math.cos(this.freeAimYaw);

@@ -626,6 +626,7 @@ class Fighter {
     if ((!this.canAct() && !canCancelHeavy) || !this.canDash()) return false;
     const cancelledHeavy = canCancelHeavy;
     this.holdingHeavy = false;
+    if (cancelledHeavy && this.isPlayer) sfx.stopChargeHum();
     const freeMode = (!net.active && this.isPlayer && !camState.targetLocked);
     let fx, fz;
     if (freeMode) {

@@ -18,8 +18,9 @@ const mobileControls = {
   joyCenterY: 0,
   joyMaxRadius: 44,
 
-  // 右手蓄劲长按独立追踪（允许多指同时点击滑步触发「蓄转闪」）
+  // 右手蓄劲长按独立追踪（支持单指「按住蓄劲→滑至滑步松手」断蓄，以及多指点滑步「蓄转闪」）
   heavyPointerId: null,
+  heavyDragToDash: false,
 
   // 画布单指自由视角拖拽 & 双指捏合缩放
   camPointers: new Map(),
@@ -91,10 +92,11 @@ const mobileControls = {
     }
     if (this.els.hintFoot) {
       this.els.hintFoot.textContent = this.enabled
-        ? '左手摇杆移动 · 右下虚招/蓄劲(长按剑气·贯穿)/招架/滑步/E秘技/Q切兵 · 敌破定弹出破击 · 画布双指缩放'
+        ? '左手摇杆移动 · 右下虚招/蓄劲(长按剑气·滑至滑步松手断蓄)/招架/滑步/E秘技/Q切兵 · 敌破定弹出破击 · 画布双指缩放'
         : 'Q=切换流云剑/惊魂枪 · E=施展自选秘技 · 左键=虚招 · 右键=蓄劲(1.5×破虚)/剑气/枪贯穿 · 空格=招架 · Shift=滑步 · F=破击 · Alt=锁鼠 · 中键=自由视角 · F11=全屏';
     }
     this.updateRotateOverlay();
+    if (typeof tutorial !== 'undefined' && tutorial.active) tutorial.syncUI();
     if (typeof handleResize === 'function') handleResize();
   },
 
@@ -143,11 +145,14 @@ const mobileControls = {
     }
     if (this.heavyPointerId !== null) {
       this.heavyPointerId = null;
-      if (this.els.btnHeavy) this.els.btnHeavy.classList.remove('pressed', 'holding');
+      this.heavyDragToDash = false;
+      if (this.els.btnHeavy) this.els.btnHeavy.classList.remove('pressed', 'holding', 'cancel-armed');
+      if (this.els.btnDash) this.els.btnDash.classList.remove('cancel-hint', 'cancel-armed');
       if (game.mode === 'playing') {
         this.triggerAction('heavy_up');
       }
     }
+    this.heavyDragToDash = false;
     this.camPointers.clear();
     this.pinchPrevDist = null;
     const btns = [
@@ -155,7 +160,7 @@ const mobileControls = {
       this.els.btnParry, this.els.btnSkill, this.els.btnSwitch, this.els.btnExec
     ];
     for (const b of btns) {
-      if (b) b.classList.remove('pressed', 'holding');
+      if (b) b.classList.remove('pressed', 'holding', 'cancel-hint', 'cancel-armed');
     }
   },
 
@@ -222,7 +227,7 @@ const mobileControls = {
       }
     } else if (action === 'dash') {
       const mv = this.getCombinedMove();
-      player.startDash(targetOpp, mv.f, mv.r);
+      return player.startDash(targetOpp, mv.f, mv.r);
     } else if (action === 'skill') {
       player.useSkill(targetOpp);
     } else if (action === 'switch_weapon') {
@@ -344,15 +349,72 @@ const mobileControls = {
     el.addEventListener('pointerleave', clear);
   },
 
+  _isPointOverDash(clientX, clientY) {
+    const dashBtn = this.els.btnDash;
+    if (!dashBtn) return false;
+    const r = dashBtn.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    const cx = r.left + r.width * 0.5;
+    const cy = r.top + r.height * 0.5;
+    // 略微扩大滑步按键命中半径（1.24x），确保手感顺滑且不侵入蓄劲按键本体
+    const hitR = Math.max(r.width, r.height) * 0.62;
+    return Math.hypot(clientX - cx, clientY - cy) <= hitR;
+  },
+
   _bindHeavyButton() {
     const el = this.els.btnHeavy;
+    const dashBtn = this.els.btnDash;
     if (!el) return;
+
+    const updateDragState = (overDash) => {
+      this.heavyDragToDash = !!overDash;
+      el.classList.toggle('cancel-armed', this.heavyDragToDash);
+      if (dashBtn) dashBtn.classList.toggle('cancel-armed', this.heavyDragToDash);
+      const me = getMe();
+      const canDashNow = !!(me && me.dashCharges > 0);
+      if (this.els.dashSub) {
+        if (this.heavyDragToDash && canDashNow) this.els.dashSub.textContent = '松手断蓄!';
+        else if (this.heavyPointerId !== null && canDashNow) this.els.dashSub.textContent = '滑此断蓄';
+        else this.els.dashSub.textContent = '闪避';
+      }
+      if (this.els.heavySub && me && me.state === ST.HEAVY_CHARGE) {
+        if (this.heavyDragToDash && canDashNow) {
+          this.els.heavySub.textContent = '松手滑步!';
+        } else {
+          this.els.heavySub.textContent = me.getScaledQiDamage().isFull ? '满蓄!' : '蓄力中';
+        }
+      }
+    };
 
     const releaseHeavy = (e) => {
       if (this.heavyPointerId === null || e.pointerId !== this.heavyPointerId) return;
       if (e.pointerType === 'touch') this.lastTouchTs = performance.now();
+      const hasCoords = (typeof e.clientX === 'number' && typeof e.clientY === 'number' && (e.clientX !== 0 || e.clientY !== 0));
+      const overDash = (e.type === 'pointerup') && (hasCoords ? this._isPointOverDash(e.clientX, e.clientY) : this.heavyDragToDash);
+
       this.heavyPointerId = null;
-      el.classList.remove('pressed', 'holding');
+      this.heavyDragToDash = false;
+      el.classList.remove('pressed', 'holding', 'cancel-armed');
+      if (dashBtn) dashBtn.classList.remove('cancel-hint', 'cancel-armed');
+
+      if (overDash && game.mode === 'playing') {
+        const me = getMe();
+        const isChargingNow = (me && me.state === ST.HEAVY_CHARGE) || (net.active && net.holdingHeavyLocal);
+        if (isChargingNow) {
+          if (net.active) {
+            if (me && me.dashCharges > 0 && me.dashInterval <= 0) {
+              this.triggerAction('dash');
+            } else {
+              this.triggerAction('heavy_up');
+            }
+          } else {
+            // 触发滑步打断蓄力；若滑步刚好无储能/连闪间隔中，则安全释放避免卡在蓄力状态
+            const dashed = this.triggerAction('dash');
+            if (!dashed) this.triggerAction('heavy_up');
+          }
+          return;
+        }
+      }
       this.triggerAction('heavy_up');
     };
 
@@ -363,9 +425,20 @@ const mobileControls = {
       e.stopPropagation();
       if (this.heavyPointerId !== null) return;
       this.heavyPointerId = e.pointerId;
+      this.heavyDragToDash = false;
       try { el.setPointerCapture(e.pointerId); } catch (_) {}
       el.classList.add('pressed', 'holding');
+      if (dashBtn) dashBtn.classList.add('cancel-hint');
       this.triggerAction('heavy_down');
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (this.heavyPointerId === null || e.pointerId !== this.heavyPointerId) return;
+      if (e.pointerType === 'touch') this.lastTouchTs = performance.now();
+      e.preventDefault();
+      const me = getMe();
+      const canSlideCancel = (me && me.state === ST.HEAVY_CHARGE) || (net.active && net.holdingHeavyLocal);
+      updateDragState(canSlideCancel && this._isPointOverDash(e.clientX, e.clientY));
     });
 
     el.addEventListener('pointerup', releaseHeavy);
@@ -442,6 +515,7 @@ const mobileControls = {
       btnFeint: document.getElementById('mBtnFeint'),
       feintSub: document.getElementById('mFeintSub'),
       btnDash: document.getElementById('mBtnDash'),
+      dashSub: document.getElementById('mDashSub'),
       dashBadge: document.getElementById('mDashBadge'),
       dashMask: document.getElementById('mDashMask'),
       btnHeavy: document.getElementById('mBtnHeavy'),
@@ -563,13 +637,23 @@ const mobileControls = {
       this.els.btnFeint.classList.toggle('highlight', dashFeintReady || wrapActive || me.state === ST.PARRY_READY || me.state === ST.THRUST_READY);
     }
 
-    // 2. 滑步按钮（1技能位 · 3次储能）
+    // 2. 滑步按钮（1技能位 · 3次储能 · 蓄力拖拽断蓄目标区）
+    const holdingHeavyCharge = (this.heavyPointerId !== null && me.state === ST.HEAVY_CHARGE);
     if (this.els.btnDash && this.els.dashBadge && this.els.dashMask) {
       this.els.dashBadge.textContent = `${me.dashCharges}/${COMBAT.DASH_MAX_CHARGES}`;
       const empty = me.dashCharges <= 0;
       const inGap = me.dashInterval > 0 && me.dashCharges > 0;
+      const showCancelHint = holdingHeavyCharge && !empty;
+      const showCancelArmed = showCancelHint && this.heavyDragToDash;
       this.els.btnDash.classList.toggle('empty', empty);
       this.els.btnDash.classList.toggle('in-gap', inGap);
+      this.els.btnDash.classList.toggle('cancel-hint', showCancelHint);
+      this.els.btnDash.classList.toggle('cancel-armed', showCancelArmed);
+      if (this.els.dashSub) {
+        if (showCancelArmed) this.els.dashSub.textContent = '松手断蓄!';
+        else if (showCancelHint) this.els.dashSub.textContent = '滑此断蓄';
+        else this.els.dashSub.textContent = '闪避';
+      }
       if (empty) {
         const pct = clamp(me.dashRecharge / COMBAT.DASH_RECHARGE_TIME, 0, 1) * 100;
         this.els.dashMask.style.clipPath = `inset(${(100 - pct).toFixed(1)}% 0 0 0)`;
@@ -592,7 +676,11 @@ const mobileControls = {
         const maxDur = (typeof me.qiMax === 'function' ? me.qiMax() : COMBAT.QI_CHARGE_MAX) || COMBAT.QI_CHARGE_MAX;
         chargePct = clamp(me.chargeTime / maxDur, 0, 1);
         isFull = qiInfo.isFull;
-        this.els.heavySub.textContent = isFull ? '满蓄!' : '蓄力中';
+        if (this.heavyDragToDash && me.dashCharges > 0) {
+          this.els.heavySub.textContent = '松手滑步!';
+        } else {
+          this.els.heavySub.textContent = isFull ? '满蓄!' : '蓄力中';
+        }
       } else if (spearInstantReady) {
         this.els.heavySub.textContent = '瞬发贯穿!';
       } else {
@@ -601,6 +689,7 @@ const mobileControls = {
       this.els.btnHeavy.classList.toggle('charging', charging);
       this.els.btnHeavy.classList.toggle('full-charge', charging && isFull);
       this.els.btnHeavy.classList.toggle('dash-ready', spearInstantReady);
+      if (!charging) this.els.btnHeavy.classList.remove('cancel-armed');
       if (this.els.heavyRing) {
         const circ = 195; // 2 * PI * 31
         this.els.heavyRing.style.strokeDashoffset = (circ * (1 - chargePct)).toFixed(1);

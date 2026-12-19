@@ -1882,6 +1882,26 @@ body.is-mobile .touch-controls {
 .moba-btn.dash.in-gap {
   opacity: 0.78;
 }
+.moba-btn.dash.cancel-hint {
+  border-color: #ffe382;
+  box-shadow: 0 0 18px rgba(255, 214, 102, 0.58), inset 0 0 14px rgba(255, 220, 120, 0.22);
+}
+.moba-btn.dash.cancel-hint .m-sub {
+  color: #ffe89a;
+}
+.moba-btn.dash.cancel-armed {
+  transform: scale(1.14);
+  background: radial-gradient(circle at 34% 28%, rgba(198, 66, 38, 0.96), rgba(92, 22, 16, 0.98));
+  border-color: #ffe88a;
+  box-shadow: 0 0 28px rgba(255, 118, 64, 0.92), inset 0 0 18px rgba(255, 224, 128, 0.35);
+}
+.moba-btn.dash.cancel-armed .m-lbl { color: #fff5d8; }
+.moba-btn.dash.cancel-armed .m-sub { color: #ffe278; font-weight: 800; }
+.moba-btn.heavy.cancel-armed {
+  opacity: 0.72;
+  border-color: rgba(255, 134, 92, 0.85);
+  box-shadow: 0 0 14px rgba(255, 92, 62, 0.45);
+}
 
 /* Inner Arc 2: 蓄劲 / 长按剑气·贯穿 (66px · 45° Upper-Left of Attack) */
 .moba-btn.heavy {
@@ -2235,8 +2255,8 @@ body.is-mobile .tut-key { font-size: 9px; padding: 1px 5px; }
 body.is-mobile .tut-tip { font-size: 9.8px; line-height: 1.32; }
 body.is-mobile .tut-goals { padding: 3px 6px; gap: 2px; }
 body.is-mobile .tut-goal { font-size: 9.8px; gap: 4px; }
-body.is-mobile .tut-live-hint { font-size: 10px; padding: 2px 6px; }
-body.is-mobile .tut-btn { font-size: 9.5px; padding: 2.5px 4px; }
+body.is-mobile .tut-live-hint { font-size: 9.8px; padding: 2px 5px; }
+body.is-mobile .tut-btn { font-size: 9px; padding: 3px 3px; white-space: nowrap; }
 body.is-mobile .tutorial-drawer {
   left: max(242px, calc(env(safe-area-inset-left) + 236px));
   top: 60px;

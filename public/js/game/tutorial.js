@@ -11,10 +11,12 @@ const TUTORIAL_STEPS = [
     id: 'move_cam', chapter: '第一章 · 基础身法', title: '移动与视角掌控',
     weapon: 'sword', skill: 'poison_dart',
     keys: ['WASD', '滚轮'],
+    mobileKeys: ['左下摇杆', '双指 / 视距'],
     tip: '按 WASD 绕敌游步移动，并滚动鼠标滚轮缩放视距（中键切换自由视角 · Alt 锁鼠 · F11 全屏）。',
+    mobileTip: '拖动左下摇杆绕敌游步，并双指捏合画面或点右侧【视距】按钮缩放镜头（点【◎锁敌】切换自由视角）。',
     goals: [
-      { key: 'moved', label: 'WASD 移动游步一段距离' },
-      { key: 'zoomed', label: '滚动滚轮缩放视距（或按 C / 滚轮）' }
+      { key: 'moved', label: 'WASD 移动游步一段距离', mobileLabel: '拖动左下摇杆游步一段距离' },
+      { key: 'zoomed', label: '滚动滚轮缩放视距（或按 C / 滚轮）', mobileLabel: '双指缩放或点【视距】调整镜头' }
     ],
     range: 4.6, role: 'idle'
   },
@@ -22,9 +24,11 @@ const TUTORIAL_STEPS = [
     id: 'dash_basic', chapter: '第一章 · 基础身法', title: '轻功滑步（3 次储能 & 无敌帧）',
     weapon: 'sword', skill: 'poison_dart',
     keys: ['Shift'],
+    mobileKeys: ['滑步'],
     tip: '滑步最多存储 3 次（6s 充能 / 0.5s 连闪），拥有无敌帧，可向 WASD 指定方向迅捷闪避。',
+    mobileTip: '滑步最多存储 3 次（6s 充能 / 0.5s 连闪），拥有无敌帧，配合左下摇杆可向任意方向迅捷闪避。',
     goals: [
-      { key: 'dashed', label: '按 Shift 发动轻功滑步' }
+      { key: 'dashed', label: '按 Shift 发动轻功滑步', mobileLabel: '点按右下【滑步】发动轻功滑步' }
     ],
     range: 4.2, role: 'idle'
   },
@@ -32,9 +36,11 @@ const TUTORIAL_STEPS = [
     id: 'charge_cancel', chapter: '第一章 · 基础身法', title: '蓄转闪（滑步打断蓄力）',
     weapon: 'sword', skill: 'poison_dart',
     keys: ['长按 右键/K', '→', 'Shift'],
-    tip: '蓄力读条期间无霸体，遇险可随时按 Shift 滑步瞬间取消蓄力脱身。',
+    mobileKeys: ['按住 蓄劲', '→', '滑至 滑步 松手'],
+    tip: '蓄力读条期间无霸体，遇险可随时按 Shift 滑步瞬间取消蓄力脱身（手机端：按住蓄劲滑到滑步键上松手）。',
+    mobileTip: '蓄力读条期间无霸体！按住【蓄劲】开始蓄力，手指直接滑动到左侧【滑步】按键上松手，即可瞬间滑步打断蓄力脱身！',
     goals: [
-      { key: 'cancelled', label: '长按右键蓄力中按 Shift 滑步取消' }
+      { key: 'cancelled', label: '长按右键蓄力中按 Shift 滑步取消', mobileLabel: '按住【蓄劲】滑至【滑步】松手打断蓄力' }
     ],
     range: 4.5, role: 'idle'
   },
@@ -652,6 +658,15 @@ const tutorial = {
     switch (step.role) {
       case 'idle':
         keepDist(step.range, 0.9);
+        if (step.id === 'charge_cancel' && !this.flags.cancelled && typeof mobileControls !== 'undefined' && mobileControls.enabled) {
+          if (p.state === ST.HEAVY_CHARGE) {
+            this.slowMoHint = mobileControls.heavyDragToDash
+              ? '已对准【滑步】！松手触发断蓄！'
+              : '蓄力中！手指滑向左下【滑步】键！';
+          } else {
+            this.slowMoHint = '按住【蓄劲】滑到【滑步】键松手！';
+          }
+        }
         break;
       case 'stand_close':
         keepDist(step.range, 0.45);
@@ -846,8 +861,9 @@ const tutorial = {
   syncUI() {
     if (!this.active) return;
     const step = this.cur;
+    const isMob = (typeof mobileControls !== 'undefined' && mobileControls.enabled);
     const doneGoals = step.goals.map(g => (this.flags[g.key] ? '1' : '0')).join('');
-    const hash = `${this.stepIdx}|${doneGoals}|${this.passDelay > 0 ? 1 : 0}|${this.slowMoHint}`;
+    const hash = `${this.stepIdx}|${doneGoals}|${this.passDelay > 0 ? 1 : 0}|${this.slowMoHint}|${isMob ? 1 : 0}`;
     if (hash === this._lastUiHash) return;
     this._lastUiHash = hash;
 
@@ -862,20 +878,24 @@ const tutorial = {
     const prevBtn = document.getElementById('btnTutPrev');
     const nextBtn = document.getElementById('btnTutNext');
 
+    const activeKeys = (isMob && step.mobileKeys) ? step.mobileKeys : step.keys;
+    const activeTip = (isMob && step.mobileTip) ? step.mobileTip : step.tip;
+
     if (chapEl) chapEl.textContent = step.chapter;
     if (progEl) progEl.textContent = `${this.stepIdx + 1} / ${TUTORIAL_STEPS.length}`;
     if (barEl) barEl.style.width = `${((this.stepIdx + (this.passDelay > 0 ? 1 : 0)) / TUTORIAL_STEPS.length) * 100}%`;
     if (titleEl) titleEl.textContent = step.title;
     if (keysEl) {
-      keysEl.innerHTML = step.keys.map(k =>
+      keysEl.innerHTML = activeKeys.map(k =>
         k === '→' ? `<span class="tut-arrow">→</span>` : `<span class="tut-key">${k}</span>`
       ).join('');
     }
-    if (tipEl) tipEl.textContent = step.tip;
+    if (tipEl) tipEl.textContent = activeTip;
     if (goalsEl) {
       goalsEl.innerHTML = step.goals.map(g => {
         const ok = !!this.flags[g.key];
-        return `<div class="tut-goal${ok ? ' done' : ''}"><span class="tut-chk">${ok ? '✓' : '○'}</span><span>${g.label}</span></div>`;
+        const lbl = (isMob && g.mobileLabel) ? g.mobileLabel : g.label;
+        return `<div class="tut-goal${ok ? ' done' : ''}"><span class="tut-chk">${ok ? '✓' : '○'}</span><span>${lbl}</span></div>`;
       }).join('');
     }
     if (liveEl) {
