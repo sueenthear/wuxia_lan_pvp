@@ -7,14 +7,18 @@
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 class WSClient {
-  constructor(socket, id) {
+  constructor(socket, id, meta = {}) {
     this.socket = socket;
     this.id = id;
     this.alive = true;
     this.buf = Buffer.alloc(0);
     this.roomId = null;
     this.role = null; // 'p1' | 'p2'
-    this.name = '剑客';
+    this.name = '大厅访客#' + id;
+    this.ip = meta.ip || '';
+    this.userAgent = meta.userAgent || '';
+    this.device = meta.device || '未知设备';
+    this.connectedAt = Date.now();
     this.onMessage = null;
     this.onClose = null;
 

@@ -1,6 +1,5 @@
 package com.wuxia.lanpvp;
 
-import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
@@ -25,7 +24,6 @@ import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -37,15 +35,16 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * 剑影无双 v7.1 · 内置横屏全屏 WebView 小型浏览器
- * - 强制横屏 + 沉浸式隐藏状态栏与导航栏 + 全面屏刘海区域延展 + 屏幕常亮
- * - 完整启用 WebGL / 多点触控 / Web Audio / DOM Storage / HTTP 局域网明文连接
- * - 左侧边缘悬浮可拖拽微型按钮，点开可随时切换任意指定链接、刷新、后退或返回服务端控制台
+ * 剑影无双 · 内置横屏全屏 WebView 小型浏览器
+ * - 复用全局唯一 WebViewHolder 单例 + singleTask，保证一台设备严格只开 1 个 WebView 与 1 条 WebSocket 连接
+ * - 连接失败直接引导启动并游玩本地 127.0.0.1 服务端（无外网单机回退死循环）
  */
 public class GameBrowserActivity extends Activity {
 
     public static final String EXTRA_URL = "target_url";
+    public static final String EXTRA_FORCE_RELOAD = "force_reload";
 
+    private FrameLayout webContainer;
     private WebView webView;
     private ProgressBar progressBar;
     private LinearLayout topBar;
@@ -60,7 +59,6 @@ public class GameBrowserActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // 屏幕常亮 + 全面屏挖孔/刘海区域完全铺满
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -70,25 +68,33 @@ public class GameBrowserActivity extends Activity {
 
         buildUi();
         enterImmersiveFullscreen();
-
-        String initUrl = getIntent() != null ? getIntent().getStringExtra(EXTRA_URL) : null;
-        if (initUrl == null || initUrl.trim().isEmpty()) {
-            int p = WuxiaServerService.isRunning() ? WuxiaServerService.getActivePort() : 3600;
-            initUrl = "http://127.0.0.1:" + p;
-        }
-        loadTargetUrl(initUrl);
+        handleTargetIntent(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        if (intent != null) {
-            String u = intent.getStringExtra(EXTRA_URL);
-            if (u != null && !u.trim().isEmpty()) {
-                loadTargetUrl(u);
+        enterImmersiveFullscreen();
+        handleTargetIntent(intent);
+    }
+
+    private void handleTargetIntent(Intent intent) {
+        String target = intent != null ? intent.getStringExtra(EXTRA_URL) : null;
+        boolean forceReload = intent != null && intent.getBooleanExtra(EXTRA_FORCE_RELOAD, false);
+        if (target == null || target.trim().isEmpty()) {
+            String existing = WebViewHolder.getCurrentUrl();
+            if (existing != null && !existing.isEmpty()) {
+                currentUrl = existing;
+                if (etAddr != null) etAddr.setText(existing);
+                return;
             }
+            int p = WuxiaServerService.isRunning()
+                ? WuxiaServerService.getActivePort()
+                : getSharedPreferences(MainActivity.PREFS_NAME, MODE_PRIVATE).getInt(MainActivity.KEY_PORT, 3600);
+            target = "http://127.0.0.1:" + p;
         }
+        loadTargetUrl(target, forceReload);
     }
 
     @Override
@@ -106,16 +112,18 @@ public class GameBrowserActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (webView != null) webView.onPause();
+        // 不暂停 WebView 网络连接，防止短暂切到控制台查看房间/用户时误断 WebSocket
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        // 仅解绑视图，保留全局唯一 WebView 实例（绝不产生第二个 WebView！）
+        if (webContainer != null) {
+            WebViewHolder.detachFrom(webContainer);
+        }
         if (webView != null) {
-            webView.stopLoading();
-            webView.destroy();
-            webView = null;
+            webView.setWebChromeClient(null);
         }
         super.onDestroy();
     }
@@ -146,33 +154,17 @@ public class GameBrowserActivity extends Activity {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     private void buildUi() {
-        FrameLayout root = new FrameLayout(this);
+        final FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#060911"));
 
-        // 1. 全屏 WebView
-        webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#060911"));
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        // 1. 全应用唯一单例 WebView 挂载容器
+        webContainer = new FrameLayout(this);
+        root.addView(webContainer, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        WebSettings s = webView.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUseWideViewPort(true);
-        s.setLoadWithOverviewMode(true);
-        s.setSupportZoom(false);
-        s.setBuiltInZoomControls(false);
-        s.setDisplayZoomControls(false);
-        s.setAllowFileAccess(true);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        if (Build.VERSION.SDK_INT >= 21) {
-            s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        }
+        webView = WebViewHolder.getOrCreate(this);
+        WebViewHolder.attachTo(webContainer);
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -197,7 +189,7 @@ public class GameBrowserActivity extends Activity {
                     return true;
                 }
                 if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme) || "file".equalsIgnoreCase(scheme)) {
-                    return false; // 全部在内置 WebView 中打开
+                    return false;
                 }
                 return true;
             }
@@ -206,6 +198,7 @@ public class GameBrowserActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 if (url != null && !url.startsWith("data:") && !url.startsWith("about:")) {
                     currentUrl = url;
+                    WebViewHolder.setCurrentUrl(url, false);
                     if (etAddr != null && !etAddr.hasFocus()) {
                         etAddr.setText(url);
                     }
@@ -220,13 +213,11 @@ public class GameBrowserActivity extends Activity {
                     String failedUrl = request.getUrl() != null ? request.getUrl().toString() : currentUrl;
                     String desc = (Build.VERSION.SDK_INT >= 23 && error != null && error.getDescription() != null)
                         ? error.getDescription().toString() : "无法连接到目标地址";
+                    WebViewHolder.setCurrentUrl(failedUrl, true);
                     showFriendlyErrorPage(failedUrl, desc);
                 }
             }
         });
-
-        root.addView(webView, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // 2. 顶部极细加载进度条
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -235,7 +226,7 @@ public class GameBrowserActivity extends Activity {
         root.addView(progressBar, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
 
-        // 3. 折叠式顶部悬浮地址栏（默认隐藏，点击边缘「🌐」展开，随时切换任意链接）
+        // 3. 折叠式顶部悬浮地址栏（移除在线单机按钮，保留本机/控制台/任意链接跳转）
         topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -276,7 +267,7 @@ public class GameBrowserActivity extends Activity {
             @Override
             public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
                 if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
-                    loadTargetUrl(etAddr.getText().toString());
+                    loadTargetUrl(etAddr.getText().toString(), true);
                     toggleTopBar(false);
                     return true;
                 }
@@ -295,7 +286,7 @@ public class GameBrowserActivity extends Activity {
         btnGo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                loadTargetUrl(etAddr.getText().toString());
+                loadTargetUrl(etAddr.getText().toString(), true);
                 toggleTopBar(false);
             }
         });
@@ -311,16 +302,6 @@ public class GameBrowserActivity extends Activity {
         });
         topBar.addView(btnLocal);
 
-        Button btnOnline = makeBarBtn("单机");
-        btnOnline.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                loadTargetUrl(MainActivity.DEFAULT_ONLINE_URL);
-                toggleTopBar(false);
-            }
-        });
-        topBar.addView(btnOnline);
-
         Button btnConsole = makeBarBtn("控制台");
         btnConsole.setTextColor(Color.parseColor("#FFE69B"));
         btnConsole.setOnClickListener(new View.OnClickListener() {
@@ -328,7 +309,7 @@ public class GameBrowserActivity extends Activity {
             public void onClick(View v) {
                 toggleTopBar(false);
                 Intent i = new Intent(GameBrowserActivity.this, MainActivity.class);
-                i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(i);
             }
         });
@@ -346,7 +327,7 @@ public class GameBrowserActivity extends Activity {
         root.addView(topBar, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
-        // 4. 左侧中段极小可拖拽浏览器入口胶囊（位于顶部血条与左下摇杆之间的完全空白区）
+        // 4. 左侧中段极小可拖拽浏览器入口胶囊
         floatingBtn = new TextView(this);
         floatingBtn.setText("链");
         floatingBtn.setGravity(Gravity.CENTER);
@@ -441,7 +422,7 @@ public class GameBrowserActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    private void loadTargetUrl(String raw) {
+    private void loadTargetUrl(String raw, boolean forceReload) {
         if (webView == null) return;
         String u = raw != null ? raw.trim() : "";
         if (u.isEmpty()) return;
@@ -453,10 +434,16 @@ public class GameBrowserActivity extends Activity {
         if (etAddr != null) etAddr.setText(finalUrl);
         MainActivity.saveUrlHistory(this, finalUrl);
 
+        // 若全局单例 WebView 已经打开了同一链接且处于正常页面，直接复用现有会话，避免重复建连增加人数！
+        if (!forceReload && WebViewHolder.isSameLiveUrl(finalUrl)) {
+            return;
+        }
+
         boolean isLocal = finalUrl.startsWith("http://127.0.0.1") || finalUrl.startsWith("http://localhost");
         if (isLocal && !WuxiaServerService.isRunning()) {
             waitForLocalServerAndLoad(finalUrl, 24);
         } else {
+            WebViewHolder.setCurrentUrl(finalUrl, false);
             webView.loadUrl(finalUrl);
         }
     }
@@ -464,6 +451,7 @@ public class GameBrowserActivity extends Activity {
     private void waitForLocalServerAndLoad(final String url, final int retriesLeft) {
         if (webView == null) return;
         if (WuxiaServerService.isRunning() || retriesLeft <= 0) {
+            WebViewHolder.setCurrentUrl(url, false);
             webView.loadUrl(url);
             return;
         }
@@ -488,7 +476,7 @@ public class GameBrowserActivity extends Activity {
             else startService(si);
             Toast.makeText(this, "正在启动本地 127.0.0.1:" + port + " 服务端...", Toast.LENGTH_SHORT).show();
         }
-        loadTargetUrl("http://127.0.0.1:" + port);
+        loadTargetUrl("http://127.0.0.1:" + port, true);
     }
 
     private void showFriendlyErrorPage(String url, String desc) {
@@ -528,10 +516,12 @@ public class GameBrowserActivity extends Activity {
         }
         long now = System.currentTimeMillis();
         if (now - lastBackTs < 2000) {
-            finish();
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(i);
         } else {
             lastBackTs = now;
-            Toast.makeText(this, "再按一次返回服务端控制台（点左侧「链」可换链接）", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "再按一次返回启动器主页（点左侧「链」可换链接）", Toast.LENGTH_SHORT).show();
         }
     }
 }

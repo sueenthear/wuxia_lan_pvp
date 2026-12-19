@@ -66,6 +66,7 @@ public class WuxiaServerService extends Service {
     private static volatile boolean sOverlayVisible = false;
     private static volatile String sLastError = "";
     private static volatile ServiceUiListener sUiListener = null;
+    private static volatile WuxiaServerService sInstance = null;
 
     public static boolean isRunning() { return sRunning; }
     public static int getActivePort() { return sPort; }
@@ -74,6 +75,18 @@ public class WuxiaServerService extends Service {
     public static boolean isOverlayVisible() { return sOverlayVisible; }
     public static String getLastError() { return sLastError; }
     public static void setUiListener(ServiceUiListener l) { sUiListener = l; }
+
+    public static String getClientsJson() {
+        WuxiaServerService inst = sInstance;
+        if (inst == null || inst.server == null || !sRunning) return "[]";
+        return inst.server.getClientsJson();
+    }
+
+    public static boolean kickClient(int clientId) {
+        WuxiaServerService inst = sInstance;
+        if (inst == null || inst.server == null || !sRunning) return false;
+        return inst.server.kickClient(clientId, "你已被服务端管理员请出服务器");
+    }
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private WuxiaHttpWsServer server;
@@ -95,6 +108,7 @@ public class WuxiaServerService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        sInstance = this;
         createNotificationChannel();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
     }
@@ -257,6 +271,7 @@ public class WuxiaServerService extends Service {
     @Override
     public void onDestroy() {
         stopServerInternal();
+        if (sInstance == this) sInstance = null;
         super.onDestroy();
     }
 

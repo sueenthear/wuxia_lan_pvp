@@ -21,6 +21,45 @@ const MIME = {
   '.ico': 'image/x-icon'
 };
 
+function parseDeviceFromUA(ua) {
+  const s = String(ua || '');
+  if (!s) return '未知设备';
+  const isWuxiaApp = s.includes('WuxiaLauncher');
+  let os = '未知系统';
+  let model = '';
+  if (/Android/i.test(s)) {
+    os = 'Android';
+    const m = s.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build\/|[;)])/i);
+    if (m && m[1] && !/^wv$|^K$/i.test(m[1].trim())) model = m[1].trim();
+  }
+  if (!model && isWuxiaApp) {
+    const wm = s.match(/WuxiaLauncher\/[^\s]+\s*\(([^)]+)\)/i);
+    if (wm && wm[1]) model = wm[1].trim();
+  }
+  if (os === '未知系统') {
+    if (/iPhone/i.test(s)) os = 'iPhone';
+    else if (/iPad/i.test(s)) os = 'iPad';
+    else if (/Windows NT/i.test(s)) os = 'Windows';
+    else if (/Mac OS X/i.test(s)) os = 'macOS';
+    else if (/Linux/i.test(s)) os = 'Linux';
+  }
+  let browser = '浏览器';
+  if (isWuxiaApp) browser = '内置浏览器';
+  else if (/; wv\)/i.test(s)) browser = 'WebView';
+  else if (/EdgA?\/|Edge\//i.test(s)) browser = 'Edge';
+  else if (/MicroMessenger/i.test(s)) browser = '微信';
+  else if (/MQQBrowser|QQ\//i.test(s)) browser = 'QQ浏览器';
+  else if (/Firefox\//i.test(s)) browser = 'Firefox';
+  else if (/Chrome\//i.test(s)) browser = 'Chrome';
+  else if (/Safari\//i.test(s)) browser = 'Safari';
+  return model ? `${os} (${model}) · ${browser}` : `${os} · ${browser}`;
+}
+
+function isLoopbackAddr(addr) {
+  const ip = String(addr || '').replace(/^::ffff:/, '');
+  return ip === '127.0.0.1' || ip === '::1' || ip === 'localhost';
+}
+
 function createWuxiaServer({ port, bindHost, publicDir, roomManager }) {
   const resolvedPublicDir = path.resolve(publicDir);
   const publicPrefix = resolvedPublicDir + path.sep;
@@ -36,6 +75,43 @@ function createWuxiaServer({ port, bindHost, publicDir, roomManager }) {
       } catch (_) {}
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(vObj));
+      return;
+    }
+
+    if (cleanUrl === '/api/clients') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      const clients = roomManager.getClientSummaries();
+      res.end(JSON.stringify({
+        count: clients.length,
+        rooms: roomManager.getRoomSummaries(),
+        clients
+      }));
+      return;
+    }
+
+    if (cleanUrl === '/api/clients/kick' && req.method === 'POST') {
+      if (!isLoopbackAddr(req.socket && req.socket.remoteAddress)) {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: '仅允许本机管理端执行踢出操作' }));
+        return;
+      }
+      const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
+      let bodyStr = '';
+      req.on('data', (c) => { if (bodyStr.length < 4096) bodyStr += c.toString('utf8'); });
+      req.on('end', () => {
+        let id = Number(urlObj.searchParams.get('id') || 0);
+        let reason = '你已被服务端管理员请出服务器';
+        if (bodyStr.trim()) {
+          try {
+            const j = JSON.parse(bodyStr);
+            if (!id && j.id) id = Number(j.id);
+            if (j.reason) reason = String(j.reason);
+          } catch (_) {}
+        }
+        const ok = id > 0 ? roomManager.kickClient(id, reason) : false;
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ ok, id }));
+      });
       return;
     }
 
@@ -91,7 +167,13 @@ function createWuxiaServer({ port, bindHost, publicDir, roomManager }) {
       `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
     );
 
-    const client = new WSClient(socket, roomManager.nextClientId());
+    const rawIp = (socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const ua = req.headers['user-agent'] || '';
+    const client = new WSClient(socket, roomManager.nextClientId(), {
+      ip: rawIp,
+      userAgent: ua,
+      device: parseDeviceFromUA(ua)
+    });
     roomManager.addClient(client);
     client.onMessage = (msg) => roomManager.handleClientMessage(client, msg);
     client.onClose = () => roomManager.removeClient(client);

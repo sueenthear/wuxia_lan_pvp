@@ -20,7 +20,7 @@ const ANDROID_DIR = path.join(ROOT, 'android');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DIST_DIR = path.join(ROOT, 'dist');
 const BUILD_DIR = path.join(DIST_DIR, '.android-build');
-const OUT_APK = path.join(DIST_DIR, 'wuxia-launcher-android-v1.apk');
+const OUT_APK = path.join(DIST_DIR, 'wuxia-launcher-android-v2.apk');
 const PREBUILT_ENGINE = path.join(ANDROID_DIR, 'prebuilt', 'server-engine-es5.js');
 
 // 解析参数
@@ -47,8 +47,9 @@ const javac = path.join(jdkDir, 'bin', 'javac.exe');
 const jarExe = path.join(jdkDir, 'bin', 'jar.exe');
 const keytool = path.join(jdkDir, 'bin', 'keytool.exe');
 const rhinoJar = path.join(toolsDir, 'rhino-1.7.15.1.jar');
+const zxingJar = path.join(toolsDir, 'zxing-core-3.5.3.jar');
 
-for (const reqFile of [androidJar, aapt2, d8Bat, zipalign, apksignerBat, javac, jarExe, keytool, rhinoJar]) {
+for (const reqFile of [androidJar, aapt2, d8Bat, zipalign, apksignerBat, javac, jarExe, keytool, rhinoJar, zxingJar]) {
   if (!fs.existsSync(reqFile)) {
     throw new Error('Missing required build tool/file: ' + reqFile);
   }
@@ -148,14 +149,14 @@ function getGitVersionMeta() {
       message: message || '',
       branch: 'main',
       repo: 'sueenthear/wuxia_lan_pvp',
-      launcherVersion: 'launcher_v1',
+      launcherVersion: 'launcher_v2',
       source: 'builtin'
     };
   } catch (_) {
     return {
       commit: 'unknown', shortCommit: 'unknown', date: new Date().toISOString(),
       message: 'local build', branch: 'main', repo: 'sueenthear/wuxia_lan_pvp',
-      launcherVersion: 'launcher_v1', source: 'builtin'
+      launcherVersion: 'launcher_v2', source: 'builtin'
     };
   }
 }
@@ -182,8 +183,8 @@ run(aapt2, [
   '--java', genDir,
   '--min-sdk-version', '24',
   '--target-sdk-version', '34',
-  '--version-code', '720',
-  '--version-name', 'launcher_v1',
+  '--version-code', '730',
+  '--version-name', 'launcher_v2',
   '-o', unsignedApk,
   resFlatZip
 ]);
@@ -197,22 +198,24 @@ const javaFiles = [
 run(javac, [
   '--release', '8',
   '-encoding', 'UTF-8',
-  '-cp', `${androidJar};${rhinoJar}`,
+  '-cp', `${androidJar};${rhinoJar};${zxingJar}`,
   '-d', classesDir,
   ...javaFiles
 ]);
 console.log(`  Compiled ${javaFiles.length} Java source files.`);
 
-// 5. Dex 编译（将应用 class + rhino-1.7.15.1.jar 转为 Dalvik/ART classes.dex）
-console.log('[APK 5/6] Dexing application & Rhino runtime (d8 --min-api 24)...');
-const classFiles = walkFiles(classesDir, '.class');
+// 5. Dex 编译（先将编译产物打包为 app-classes.jar 避免 Windows cmd 8191 字符命令行上限，再随 rhino + zxing 转为 classes.dex）
+console.log('[APK 5/6] Dexing application, Rhino & ZXing (d8 --min-api 24)...');
+const appClassesJar = path.join(BUILD_DIR, 'app-classes.jar');
+run(jarExe, ['cf', appClassesJar, '-C', classesDir, '.']);
 run(d8Bat, [
   '--release',
   '--min-api', '24',
   '--lib', androidJar,
   '--output', dexDir,
-  ...classFiles,
-  rhinoJar
+  appClassesJar,
+  rhinoJar,
+  zxingJar
 ]);
 
 const dexFiles = walkFiles(dexDir, '.dex').map(p => path.basename(p));

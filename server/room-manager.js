@@ -40,6 +40,63 @@ class RoomManager {
     return list;
   }
 
+  getClientSummaries() {
+    const now = Date.now();
+    const list = [];
+    for (const c of this.clients) {
+      let status = '大厅待机';
+      let weapon = '';
+      if (c.roomId) {
+        const room = this.rooms.get(c.roomId);
+        const roleTxt = c.role === 'p1' ? '1P' : (c.role === 'p2' ? '2P' : '');
+        if (room) {
+          if (room.mode === 'playing') {
+            status = `房#${c.roomId} · 对战中 (${roleTxt})`;
+            const f = c.role === 'p1' ? room.f1 : (c.role === 'p2' ? room.f2 : null);
+            if (f) weapon = f.weapon === 'spear' ? '惊魂枪' : '流云剑';
+          } else if (room.mode === 'ended') {
+            status = `房#${c.roomId} · 结算中 (${roleTxt})`;
+          } else {
+            const rdy = c.role && room.ready && room.ready[c.role];
+            status = `房#${c.roomId} · ${rdy ? '已准备' : '待准备'} (${roleTxt})`;
+          }
+        } else {
+          status = `房#${c.roomId}`;
+        }
+      }
+      list.push({
+        id: c.id,
+        name: c.name || ('访客#' + c.id),
+        ip: c.ip || '',
+        device: c.device || '未知设备',
+        userAgent: c.userAgent || '',
+        roomId: c.roomId || null,
+        role: c.role || null,
+        status,
+        weapon,
+        connectedAt: c.connectedAt || now,
+        uptimeSec: Math.max(0, Math.floor((now - (c.connectedAt || now)) / 1000))
+      });
+    }
+    list.sort((a, b) => a.id - b.id);
+    return list;
+  }
+
+  kickClient(clientId, reason = '你已被服务端管理员请出服务器') {
+    const targetId = Number(clientId);
+    let target = null;
+    for (const c of this.clients) {
+      if (c.id === targetId) { target = c; break; }
+    }
+    if (!target) return false;
+    try { target.send({ type: 'kicked', msg: reason }); } catch (_) {}
+    if (typeof target.close === 'function') {
+      try { target.close(4001); } catch (_) {}
+    }
+    this.removeClient(target);
+    return true;
+  }
+
   getRoomListPayload() {
     return { type: 'room_list', rooms: this.getRoomSummaries() };
   }

@@ -2,13 +2,16 @@ package com.wuxia.lanpvp;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -26,11 +29,16 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -40,10 +48,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 剑影无双 v7.1 · Android 控制台主页
- * 1) 60Hz 权威局域网服务端启停与局域网 IP 一键复制
- * 2) 安卓后台保活引导：前台通知权限 / 忽略电池优化白名单 / 前台悬浮窗保活
- * 3) 内置横屏全屏 WebView 小型浏览器入口：可指向任意自定义链接 / 本机服务 / 在线单机版
+ * 剑影无双 launcher_v2 · Android 分页控制台主页
+ * 4 大底部分页：
+ *  1. 开始：简易「开始游戏」、扫码链接（摄像头 + 本机相册）、本机服务端快捷切换、历史地址
+ *  2. 服务：60Hz 权威局域网服务端启停、网卡链接复制与二维码展示、已接入用户实时监控（状态/设备/IP）与踢出
+ *  3. 设置：后台保活引导（通知权限/电池白名单/前台悬浮窗）与单例内置浏览器会话重置
+ *  4. 更新：本地代码提交版本、云端连通性测试、热同步与 GitHub 仓库/发布页直达
  */
 public class MainActivity extends Activity implements WuxiaServerService.ServiceUiListener {
 
@@ -52,16 +62,43 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
     public static final String KEY_HISTORY = "url_history";
     public static final String KEY_PORT = "server_port";
     public static final String KEY_MIRROR = "sync_mirror_prefix";
-    public static final String DEFAULT_ONLINE_URL = "https://sueenthear.github.io/wuxia_lan_pvp/?mode=solo";
+    public static final String REPO_URL = "https://github.com/sueenthear/wuxia_lan_pvp";
+    public static final String RELEASES_URL = "https://github.com/sueenthear/wuxia_lan_pvp/releases";
 
     private static final int REQ_NOTIF_PERM = 7102;
-    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private static final int REQ_QR_SCAN = 7205;
 
+    private static final int TAB_START = 0;
+    private static final int TAB_SERVER = 1;
+    private static final int TAB_SETTINGS = 2;
+    private static final int TAB_UPDATE = 3;
+
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private int currentTab = TAB_START;
+    private boolean activityResumed = false;
+
+    // 顶部状态栏 & 底部分页
+    private TextView tvTopBadge;
+    private final View[] tabPages = new View[4];
+    private final LinearLayout[] tabItems = new LinearLayout[4];
+    private final TextView[] tabLabels = new TextView[4];
+    private final View[] tabIndicators = new View[4];
+
+    // Tab 0: 开始
+    private EditText etUrl;
+    private CheckBox cbAutoStart;
+    private LinearLayout historyRow;
+    private TextView tvStartSessionTip;
+
+    // Tab 1: 服务
     private TextView tvServerStatus;
     private EditText etPort;
     private Button btnToggleServer;
     private LinearLayout lanListContainer;
+    private TextView tvClientsSummary;
+    private LinearLayout clientsListContainer;
 
+    // Tab 2: 设置
     private TextView tvNotifState;
     private Button btnNotifPerm;
     private TextView tvBatteryState;
@@ -69,11 +106,9 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
     private TextView tvOverlayState;
     private Button btnOverlayPerm;
     private Button btnOverlayToggle;
+    private TextView tvWebViewState;
 
-    private EditText etUrl;
-    private CheckBox cbAutoStart;
-    private LinearLayout historyRow;
-
+    // Tab 3: 更新
     private TextView tvLocalVersion;
     private TextView tvCloudStatus;
     private EditText etMirrorPrefix;
@@ -85,29 +120,52 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
     private String lastTestedMirror = null;
     private boolean lastConnOk = false;
 
+    private final Runnable clientPollTask = new Runnable() {
+        @Override
+        public void run() {
+            if (!activityResumed) return;
+            if (currentTab == TAB_SERVER) {
+                refreshClientsList();
+                refreshTopBadge();
+            }
+            uiHandler.postDelayed(this, 1500);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         buildUi();
         WuxiaServerService.setUiListener(this);
+        switchTab(TAB_START);
         refreshAllStates();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         WuxiaServerService.setUiListener(this);
-        // 若用户刚从系统设置授权了悬浮窗，且服务端已在运行，自动亮起悬浮窗保活胶囊
         if (WuxiaServerService.isRunning() && WuxiaServerService.canDrawOverlays(this) && !WuxiaServerService.isOverlayVisible()) {
             Intent i = new Intent(this, WuxiaServerService.class);
             i.setAction(WuxiaServerService.ACTION_SHOW_OVERLAY);
             try { startService(i); } catch (Exception ignored) {}
         }
         refreshAllStates();
+        uiHandler.removeCallbacks(clientPollTask);
+        uiHandler.postDelayed(clientPollTask, 1200);
+    }
+
+    @Override
+    protected void onPause() {
+        activityResumed = false;
+        uiHandler.removeCallbacks(clientPollTask);
+        super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        uiHandler.removeCallbacks(clientPollTask);
         WuxiaServerService.setUiListener(null);
         super.onDestroy();
     }
@@ -123,6 +181,20 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         refreshAllStates();
     }
 
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_QR_SCAN && resultCode == RESULT_OK && data != null) {
+            String scanned = data.getStringExtra(QrScanActivity.EXTRA_RESULT_URL);
+            if (scanned != null && !scanned.trim().isEmpty()) {
+                String url = normalizeUrl(scanned);
+                etUrl.setText(url);
+                Toast.makeText(this, "已识别链接：" + url, Toast.LENGTH_SHORT).show();
+                openGameBrowser(url, true);
+            }
+        }
+    }
+
     private int dp(int v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
@@ -132,63 +204,223 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
     }
 
     private void buildUi() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#070B14"));
-        scroll.setFillViewport(true);
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackgroundColor(Color.parseColor("#070B14"));
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(18), dp(16), dp(26));
-        scroll.addView(root);
+        // 顶部紧凑水墨栏
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setBackgroundColor(Color.parseColor("#0B1120"));
+        header.setPadding(dp(16), dp(14), dp(16), dp(10));
 
-        // 顶部水墨标题
         TextView title = new TextView(this);
         title.setText("剑 影 无 双");
         title.setTextColor(Color.parseColor("#FFE69B"));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         title.setTypeface(Typeface.SERIF, Typeface.BOLD);
         title.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(title);
+        header.addView(title);
 
-        TextView sub = new TextView(this);
-        sub.setText("launcher_v1 · 安卓 60Hz 服务端 · 云端热同步 · 横屏浏览器");
-        sub.setTextColor(Color.parseColor("#8FE8DA"));
-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        sub.setGravity(Gravity.CENTER_HORIZONTAL);
-        LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(
+        tvTopBadge = new TextView(this);
+        tvTopBadge.setTextColor(Color.parseColor("#8FE8DA"));
+        tvTopBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        tvTopBadge.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams tbLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        subLp.topMargin = dp(2);
-        subLp.bottomMargin = dp(14);
-        sub.setLayoutParams(subLp);
-        root.addView(sub);
+        tbLp.topMargin = dp(3);
+        tvTopBadge.setLayoutParams(tbLp);
+        tvTopBadge.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                switchTab(TAB_SERVER);
+            }
+        });
+        header.addView(tvTopBadge);
+        shell.addView(header);
 
-        // ====================================================================
-        // 卡片 1：内置横屏全屏 WebView 小型浏览器（可指向任意指定链接）
-        // ====================================================================
-        LinearLayout cardBrowser = createCard("内置横屏全屏浏览器 · 指向任意链接");
-        root.addView(cardBrowser);
+        View topDivider = new View(this);
+        topDivider.setBackgroundColor(Color.parseColor("#2A3B52"));
+        shell.addView(topDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+
+        // 中部 4 页内容区
+        FrameLayout contentHost = new FrameLayout(this);
+        LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        contentHost.setLayoutParams(chLp);
+
+        tabPages[TAB_START] = buildStartTab();
+        tabPages[TAB_SERVER] = buildServerTab();
+        tabPages[TAB_SETTINGS] = buildSettingsTab();
+        tabPages[TAB_UPDATE] = buildUpdateTab();
+
+        for (View page : tabPages) {
+            contentHost.addView(page, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        shell.addView(contentHost);
+
+        // 底部分页导航栏（开始 / 服务 / 设置 / 更新）
+        View navDivider = new View(this);
+        navDivider.setBackgroundColor(Color.parseColor("#2F4158"));
+        shell.addView(navDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+
+        LinearLayout bottomNav = new LinearLayout(this);
+        bottomNav.setOrientation(LinearLayout.HORIZONTAL);
+        bottomNav.setBackgroundColor(Color.parseColor("#0B1120"));
+        bottomNav.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+
+        String[] names = new String[]{ "开始", "服务", "设置", "更新" };
+        for (int i = 0; i < 4; i++) {
+            final int idx = i;
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            item.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+            View indicator = new View(this);
+            indicator.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(3)));
+            item.addView(indicator);
+
+            TextView lbl = new TextView(this);
+            lbl.setText(names[i]);
+            lbl.setGravity(Gravity.CENTER);
+            lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            lbl.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            item.addView(lbl);
+
+            item.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    switchTab(idx);
+                }
+            });
+
+            tabItems[i] = item;
+            tabIndicators[i] = indicator;
+            tabLabels[i] = lbl;
+            bottomNav.addView(item);
+        }
+        shell.addView(bottomNav);
+
+        setContentView(shell);
+    }
+
+    private void switchTab(int idx) {
+        currentTab = idx;
+        for (int i = 0; i < 4; i++) {
+            boolean active = (i == idx);
+            if (tabPages[i] != null) tabPages[i].setVisibility(active ? View.VISIBLE : View.GONE);
+            if (tabIndicators[i] != null) {
+                tabIndicators[i].setBackgroundColor(active ? Color.parseColor("#FFE69B") : Color.TRANSPARENT);
+            }
+            if (tabLabels[i] != null) {
+                tabLabels[i].setTextColor(Color.parseColor(active ? "#FFE69B" : "#8DA2B8"));
+                tabLabels[i].setTypeface(Typeface.DEFAULT, active ? Typeface.BOLD : Typeface.NORMAL);
+            }
+            if (tabItems[i] != null) {
+                tabItems[i].setBackgroundColor(active ? Color.parseColor("#131D31") : Color.TRANSPARENT);
+            }
+        }
+        if (idx == TAB_SERVER) {
+            refreshLanList();
+            refreshClientsList();
+        } else if (idx == TAB_SETTINGS) {
+            refreshSettingsState();
+        } else if (idx == TAB_UPDATE) {
+            refreshLocalVersionView();
+        } else if (idx == TAB_START) {
+            refreshStartTabState();
+        }
+    }
+
+    private ScrollView makeTabScroll(LinearLayout[] outContainer) {
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(16), dp(14), dp(16), dp(22));
+        sv.addView(col);
+        outContainer[0] = col;
+        return sv;
+    }
+
+    // =========================================================================
+    // Tab 0：开始（简易开始游戏 + 扫码链接[含相册] + 本机服务端）
+    // =========================================================================
+    private View buildStartTab() {
+        LinearLayout[] box = new LinearLayout[1];
+        ScrollView sv = makeTabScroll(box);
+        LinearLayout root = box[0];
+
+        LinearLayout cardPlay = createCard("进入江湖 · 开始对弈");
+        root.addView(cardPlay);
+
+        Button btnStartGame = new Button(this);
+        btnStartGame.setText("开 始 游 戏");
+        btnStartGame.setAllCaps(false);
+        btnStartGame.setTextColor(Color.parseColor("#FFF6DF"));
+        btnStartGame.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+        btnStartGame.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        btnStartGame.setBackgroundResource(R.drawable.bg_btn_primary);
+        LinearLayout.LayoutParams sgLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        sgLp.bottomMargin = dp(10);
+        btnStartGame.setLayoutParams(sgLp);
+        btnStartGame.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openGameBrowser(etUrl.getText().toString().trim(), false);
+            }
+        });
+        cardPlay.addView(btnStartGame);
+
+        tvStartSessionTip = new TextView(this);
+        tvStartSessionTip.setTextColor(Color.parseColor("#8BF9E8"));
+        tvStartSessionTip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stLp.bottomMargin = dp(10);
+        tvStartSessionTip.setLayoutParams(stLp);
+        cardPlay.addView(tvStartSessionTip);
+
+        TextView tvAddrLbl = new TextView(this);
+        tvAddrLbl.setText("目标服务器链接（支持输入局域网 IP 或扫码识别）：");
+        tvAddrLbl.setTextColor(Color.parseColor("#A8C5D0"));
+        tvAddrLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        LinearLayout.LayoutParams alLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alLp.bottomMargin = dp(5);
+        tvAddrLbl.setLayoutParams(alLp);
+        cardPlay.addView(tvAddrLbl);
 
         etUrl = new EditText(this);
         etUrl.setBackgroundResource(R.drawable.bg_input);
         etUrl.setTextColor(Color.parseColor("#F4EFE2"));
         etUrl.setHintTextColor(Color.parseColor("#75899E"));
-        etUrl.setHint("输入游戏链接，如 http://192.168.x.x:3600 或 https://...");
+        etUrl.setHint("如 http://127.0.0.1:3600 或 http://192.168.x.x:3600");
         etUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         etUrl.setSingleLine(true);
         etUrl.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         etUrl.setPadding(dp(10), dp(9), dp(10), dp(9));
         int savedPort = prefs().getInt(KEY_PORT, 3600);
         String defaultUrl = prefs().getString(KEY_LAST_URL, "http://127.0.0.1:" + savedPort);
+        // 清理旧版本残余的在线单机默认链接，统一默认指向本机 127.0.0.1 服务端
+        if (defaultUrl.contains("sueenthear.github.io")) {
+            defaultUrl = "http://127.0.0.1:" + savedPort;
+        }
         etUrl.setText(defaultUrl);
-        cardBrowser.addView(etUrl);
+        cardPlay.addView(etUrl);
 
-        // 快捷预设行
-        LinearLayout presetRow = new LinearLayout(this);
-        presetRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(
+        // 快捷按钮行：本机服务端 | 扫码链接 | 相册识码 | 清空
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams arLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        prLp.topMargin = dp(8);
-        presetRow.setLayoutParams(prLp);
+        arLp.topMargin = dp(9);
+        actionRow.setLayoutParams(arLp);
 
         Button btnLocalPreset = makeSmallBtn("本机服务端", R.drawable.bg_btn_jade, "#DCFFF8");
         btnLocalPreset.setOnClickListener(new View.OnClickListener() {
@@ -197,13 +429,26 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
                 etUrl.setText("http://127.0.0.1:" + getInputPort());
             }
         });
-        Button btnOnlinePreset = makeSmallBtn("在线单机版", R.drawable.bg_btn_subtle, "#FFE69B");
-        btnOnlinePreset.setOnClickListener(new View.OnClickListener() {
+
+        Button btnScanQr = makeSmallBtn("扫码链接", R.drawable.bg_btn_jade, "#FFE69B");
+        btnScanQr.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                etUrl.setText(DEFAULT_ONLINE_URL);
+                Intent i = new Intent(MainActivity.this, QrScanActivity.class);
+                startActivityForResult(i, REQ_QR_SCAN);
             }
         });
+
+        Button btnGalleryQr = makeSmallBtn("相册识码", R.drawable.bg_btn_subtle, "#9BF7E8");
+        btnGalleryQr.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(MainActivity.this, QrScanActivity.class);
+                i.putExtra(QrScanActivity.EXTRA_GALLERY_ONLY, true);
+                startActivityForResult(i, REQ_QR_SCAN);
+            }
+        });
+
         Button btnClearUrl = makeSmallBtn("清空", R.drawable.bg_btn_subtle, "#C8D2DE");
         btnClearUrl.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -212,57 +457,64 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
                 etUrl.requestFocus();
             }
         });
-        addWeighted(presetRow, btnLocalPreset, 1f, dp(6));
-        addWeighted(presetRow, btnOnlinePreset, 1f, dp(6));
-        addWeighted(presetRow, btnClearUrl, 0.55f, 0);
-        cardBrowser.addView(presetRow);
+
+        addWeighted(actionRow, btnLocalPreset, 1f, dp(5));
+        addWeighted(actionRow, btnScanQr, 1f, dp(5));
+        addWeighted(actionRow, btnGalleryQr, 0.95f, dp(5));
+        addWeighted(actionRow, btnClearUrl, 0.58f, 0);
+        cardPlay.addView(actionRow);
 
         // 最近访问链接历史条
         HorizontalScrollView histScroll = new HorizontalScrollView(this);
         histScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout.LayoutParams hsLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hsLp.topMargin = dp(8);
+        hsLp.topMargin = dp(9);
         histScroll.setLayoutParams(hsLp);
         historyRow = new LinearLayout(this);
         historyRow.setOrientation(LinearLayout.HORIZONTAL);
         histScroll.addView(historyRow);
-        cardBrowser.addView(histScroll);
+        cardPlay.addView(histScroll);
 
         cbAutoStart = new CheckBox(this);
-        cbAutoStart.setText("访问本机地址 (127.0.0.1) 时自动拉起内置服务端");
+        cbAutoStart.setText("进入本机地址 (127.0.0.1) 时自动启动内置服务端");
         cbAutoStart.setTextColor(Color.parseColor("#BDD6D2"));
         cbAutoStart.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         cbAutoStart.setChecked(true);
         LinearLayout.LayoutParams cbLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cbLp.topMargin = dp(4);
+        cbLp.topMargin = dp(6);
         cbAutoStart.setLayoutParams(cbLp);
-        cardBrowser.addView(cbAutoStart);
+        cardPlay.addView(cbAutoStart);
 
-        Button btnOpenBrowser = new Button(this);
-        btnOpenBrowser.setText("横屏全屏打开（内置 WebView 浏览器）");
-        btnOpenBrowser.setAllCaps(false);
-        btnOpenBrowser.setTextColor(Color.parseColor("#FFF6DF"));
-        btnOpenBrowser.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-        btnOpenBrowser.setTypeface(Typeface.DEFAULT_BOLD);
-        btnOpenBrowser.setBackgroundResource(R.drawable.bg_btn_primary);
-        LinearLayout.LayoutParams obLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
-        obLp.topMargin = dp(8);
-        btnOpenBrowser.setLayoutParams(obLp);
-        btnOpenBrowser.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openGameBrowser(etUrl.getText().toString().trim());
-            }
-        });
-        cardBrowser.addView(btnOpenBrowser);
+        // 联机简明指引卡
+        LinearLayout cardTip = createCard("联机与单机说明");
+        root.addView(cardTip);
 
-        // ====================================================================
-        // 卡片 2：内置 60Hz 局域网服务端控制 & IP 分享
-        // ====================================================================
-        LinearLayout cardServer = createCard("本机 60Hz 局域网双人对弈服务端");
+        TextView tvGuide = new TextView(this);
+        tvGuide.setText(
+            "• 单机 / 当房主：保持地址为本机 127.0.0.1，点「开始游戏」会自动拉起本机 60Hz 服务端；切换到「服务」页可把网卡二维码展示给好友。\n"
+            + "• 加入好友房间：点「扫码链接」直接扫对方电脑/手机服务页里的二维码，或点「相册识码」从相册选截图识别。\n"
+            + "• 单设备唯一连接：本应用全局只维护 1 个横屏 WebView，在游戏与控制台之间切换不会重复增加在线人数。"
+        );
+        tvGuide.setTextColor(Color.parseColor("#BCCBD8"));
+        tvGuide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        tvGuide.setLineSpacing(dp(3), 1.0f);
+        cardTip.addView(tvGuide);
+
+        return sv;
+    }
+
+    // =========================================================================
+    // Tab 1：服务（服务端启停 + 网卡二维码/复制 + 已接入用户监控与踢出）
+    // =========================================================================
+    private View buildServerTab() {
+        LinearLayout[] box = new LinearLayout[1];
+        ScrollView sv = makeTabScroll(box);
+        LinearLayout root = box[0];
+
+        // 卡片 1：服务端控制 & 网卡二维码
+        LinearLayout cardServer = createCard("本机 60Hz 局域网服务端 · 网卡链接与二维码");
         root.addView(cardServer);
 
         tvServerStatus = new TextView(this);
@@ -292,8 +544,8 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         etPort.setSingleLine(true);
         etPort.setGravity(Gravity.CENTER);
         etPort.setPadding(dp(8), dp(6), dp(8), dp(6));
-        etPort.setText(String.valueOf(savedPort));
-        LinearLayout.LayoutParams epLp = new LinearLayout.LayoutParams(dp(86), dp(40));
+        etPort.setText(String.valueOf(prefs().getInt(KEY_PORT, 3600)));
+        LinearLayout.LayoutParams epLp = new LinearLayout.LayoutParams(dp(84), dp(40));
         epLp.rightMargin = dp(10);
         etPort.setLayoutParams(epLp);
         portRow.addView(etPort);
@@ -302,8 +554,7 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         btnToggleServer.setAllCaps(false);
         btnToggleServer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         btnToggleServer.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams tsLp = new LinearLayout.LayoutParams(0, dp(42), 1f);
-        btnToggleServer.setLayoutParams(tsLp);
+        btnToggleServer.setLayoutParams(new LinearLayout.LayoutParams(0, dp(42), 1f));
         btnToggleServer.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -320,13 +571,13 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         cardServer.addView(portRow);
 
         TextView lanTitle = new TextView(this);
-        lanTitle.setText("同 Wi-Fi / 热点好友可访问以下任意地址联机（点击复制）：");
+        lanTitle.setText("同 Wi-Fi / 热点好友可扫码或输入以下网卡地址加入：");
         lanTitle.setTextColor(Color.parseColor("#A8C5D0"));
         lanTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         LinearLayout.LayoutParams ltLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         ltLp.topMargin = dp(10);
-        ltLp.bottomMargin = dp(4);
+        ltLp.bottomMargin = dp(5);
         lanTitle.setLayoutParams(ltLp);
         cardServer.addView(lanTitle);
 
@@ -334,7 +585,7 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         lanListContainer.setOrientation(LinearLayout.VERTICAL);
         cardServer.addView(lanListContainer);
 
-        Button btnRefreshIp = makeSmallBtn("刷新网卡局域网 IP", R.drawable.bg_btn_subtle, "#9BF7E8");
+        Button btnRefreshIp = makeSmallBtn("刷新网卡列表", R.drawable.bg_btn_subtle, "#9BF7E8");
         LinearLayout.LayoutParams riLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(36));
         riLp.topMargin = dp(6);
@@ -343,14 +594,55 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
             @Override
             public void onClick(View v) {
                 refreshLanList();
-                Toast.makeText(MainActivity.this, "已刷新本机局域网地址", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "已刷新本机网卡局域网地址", Toast.LENGTH_SHORT).show();
             }
         });
         cardServer.addView(btnRefreshIp);
 
-        // ====================================================================
-        // 卡片 3：安卓后台保活引导（前台悬浮窗保活 + 电池优化白名单 + 通知权限）
-        // ====================================================================
+        // 卡片 2：已接入用户监控与管理
+        LinearLayout cardClients = createCard("已接入用户监控 · 状态 / 设备 / 踢出");
+        root.addView(cardClients);
+
+        LinearLayout clientsHdr = new LinearLayout(this);
+        clientsHdr.setOrientation(LinearLayout.HORIZONTAL);
+        clientsHdr.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        chLp.bottomMargin = dp(8);
+        clientsHdr.setLayoutParams(chLp);
+
+        tvClientsSummary = new TextView(this);
+        tvClientsSummary.setTextColor(Color.parseColor("#9BF7E8"));
+        tvClientsSummary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        tvClientsSummary.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        clientsHdr.addView(tvClientsSummary);
+
+        Button btnRefreshClients = makeSmallBtn("刷新用户", R.drawable.bg_btn_subtle, "#FFE69B");
+        btnRefreshClients.setLayoutParams(new LinearLayout.LayoutParams(dp(82), dp(32)));
+        btnRefreshClients.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                refreshClientsList();
+            }
+        });
+        clientsHdr.addView(btnRefreshClients);
+        cardClients.addView(clientsHdr);
+
+        clientsListContainer = new LinearLayout(this);
+        clientsListContainer.setOrientation(LinearLayout.VERTICAL);
+        cardClients.addView(clientsListContainer);
+
+        return sv;
+    }
+
+    // =========================================================================
+    // Tab 2：设置（原保活栏 + 单例浏览器会话重置）
+    // =========================================================================
+    private View buildSettingsTab() {
+        LinearLayout[] box = new LinearLayout[1];
+        ScrollView sv = makeTabScroll(box);
+        LinearLayout root = box[0];
+
         LinearLayout cardKeepAlive = createCard("后台保活引导 · 防杀进程断线（强烈建议开启）");
         root.addView(cardKeepAlive);
 
@@ -364,7 +656,6 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         kaIntro.setLayoutParams(kiLp);
         cardKeepAlive.addView(kaIntro);
 
-        // 1. 通知权限 (Android 13+)
         tvNotifState = new TextView(this);
         btnNotifPerm = makeSmallBtn("去开启", R.drawable.bg_btn_subtle, "#FFE69B");
         btnNotifPerm.setOnClickListener(new View.OnClickListener() {
@@ -375,7 +666,6 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         });
         cardKeepAlive.addView(buildPermRow("1. 前台服务通知权限", "显示实时状态栏保活通知", tvNotifState, btnNotifPerm));
 
-        // 2. 忽略电池优化白名单
         tvBatteryState = new TextView(this);
         btnBatteryPerm = makeSmallBtn("一键加白", R.drawable.bg_btn_jade, "#DCFFF8");
         btnBatteryPerm.setOnClickListener(new View.OnClickListener() {
@@ -386,7 +676,6 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         });
         cardKeepAlive.addView(buildPermRow("2. 忽略电池优化", "防止锁屏/息屏后断流杀服务", tvBatteryState, btnBatteryPerm));
 
-        // 3. 前台悬浮窗保活权限
         tvOverlayState = new TextView(this);
         btnOverlayPerm = makeSmallBtn("去授权", R.drawable.bg_btn_jade, "#DCFFF8");
         btnOverlayPerm.setOnClickListener(new View.OnClickListener() {
@@ -434,9 +723,43 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         romTip.setLayoutParams(rtLp);
         cardKeepAlive.addView(romTip);
 
-        // ====================================================================
-        // 卡片 4：本地游戏代码提交版本、云端连通性测试与一键云端热同步
-        // ====================================================================
+        // 内置单例浏览器会话控制
+        LinearLayout cardBrowserCtl = createCard("内置浏览器会话管理（单设备唯一连接）");
+        root.addView(cardBrowserCtl);
+
+        tvWebViewState = new TextView(this);
+        tvWebViewState.setTextColor(Color.parseColor("#C8D8E4"));
+        tvWebViewState.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        LinearLayout.LayoutParams wsLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wsLp.bottomMargin = dp(8);
+        tvWebViewState.setLayoutParams(wsLp);
+        cardBrowserCtl.addView(tvWebViewState);
+
+        Button btnResetWv = makeSmallBtn("重置内置浏览器会话（断开并清理缓存）", R.drawable.bg_btn_subtle, "#FFB8A8");
+        btnResetWv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)));
+        btnResetWv.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                WebViewHolder.reset();
+                refreshSettingsState();
+                refreshStartTabState();
+                Toast.makeText(MainActivity.this, "已重置内置浏览器会话", Toast.LENGTH_SHORT).show();
+            }
+        });
+        cardBrowserCtl.addView(btnResetWv);
+
+        return sv;
+    }
+
+    // =========================================================================
+    // Tab 3：更新（版本检测 + 云端热同步 + 跳转 GitHub 仓库页）
+    // =========================================================================
+    private View buildUpdateTab() {
+        LinearLayout[] box = new LinearLayout[1];
+        ScrollView sv = makeTabScroll(box);
+        LinearLayout root = box[0];
+
         LinearLayout cardSync = createCard("本地游戏代码版本 · 云端连通测试与热同步");
         root.addView(cardSync);
 
@@ -545,8 +868,8 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
 
         btnResetBuiltin = makeSmallBtn("还原为 APK 内置游戏代码", R.drawable.bg_btn_subtle, "#FFB8A8");
         LinearLayout.LayoutParams rbLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(34));
-        rbLp.topMargin = dp(6);
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(36));
+        rbLp.topMargin = dp(8);
         btnResetBuiltin.setLayoutParams(rbLp);
         btnResetBuiltin.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -560,7 +883,53 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         });
         cardSync.addView(btnResetBuiltin);
 
-        setContentView(scroll);
+        // 卡片 2：GitHub 开源仓库与版本发布页入口
+        LinearLayout cardRepo = createCard("项目开源仓库 · Releases 下载");
+        root.addView(cardRepo);
+
+        TextView tvRepoDesc = new TextView(this);
+        tvRepoDesc.setText("启动器壳子版本：launcher_v2\n仓库地址：" + REPO_URL);
+        tvRepoDesc.setTextColor(Color.parseColor("#B8CAD6"));
+        tvRepoDesc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        LinearLayout.LayoutParams rdLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rdLp.bottomMargin = dp(8);
+        tvRepoDesc.setLayoutParams(rdLp);
+        cardRepo.addView(tvRepoDesc);
+
+        LinearLayout repoBtnRow = new LinearLayout(this);
+        repoBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button btnOpenRepo = makeSmallBtn("跳转 GitHub 仓库页", R.drawable.bg_btn_jade, "#E6FFFB");
+        btnOpenRepo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExternalUrl(REPO_URL);
+            }
+        });
+
+        Button btnOpenReleases = makeSmallBtn("查看 Releases 发布", R.drawable.bg_btn_subtle, "#FFE69B");
+        btnOpenReleases.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openExternalUrl(RELEASES_URL);
+            }
+        });
+
+        addWeighted(repoBtnRow, btnOpenRepo, 1f, dp(8));
+        addWeighted(repoBtnRow, btnOpenReleases, 1f, 0);
+        cardRepo.addView(repoBtnRow);
+
+        return sv;
+    }
+
+    private void openExternalUrl(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "未找到可用的外部浏览器：" + url, Toast.LENGTH_LONG).show();
+        }
     }
 
     private LinearLayout createCard(String heading) {
@@ -593,14 +962,14 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         b.setBackgroundResource(bgRes);
         b.setTextColor(Color.parseColor(colorHex));
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        b.setPadding(dp(10), dp(4), dp(10), dp(4));
+        b.setPadding(dp(8), dp(4), dp(8), dp(4));
         b.setMinimumHeight(dp(34));
         b.setMinHeight(dp(34));
         return b;
     }
 
     private void addWeighted(LinearLayout row, View child, float weight, int rightMargin) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(36), weight);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), weight);
         lp.rightMargin = rightMargin;
         child.setLayoutParams(lp);
         row.addView(child);
@@ -639,18 +1008,19 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         left.addView(stateView);
 
         row.addView(left);
-        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(dp(82), dp(34));
-        actionBtn.setLayoutParams(bLp);
+        actionBtn.setLayoutParams(new LinearLayout.LayoutParams(dp(82), dp(34)));
         row.addView(actionBtn);
         return row;
     }
 
     private int getInputPort() {
         try {
-            int p = Integer.parseInt(etPort.getText().toString().trim());
-            if (p >= 1024 && p <= 65535) return p;
+            if (etPort != null) {
+                int p = Integer.parseInt(etPort.getText().toString().trim());
+                if (p >= 1024 && p <= 65535) return p;
+            }
         } catch (Exception ignored) {}
-        return 3600;
+        return prefs().getInt(KEY_PORT, 3600);
     }
 
     private void startServiceCompat(Intent intent) {
@@ -680,14 +1050,13 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         return u;
     }
 
-    private void openGameBrowser(String rawUrl) {
+    private void openGameBrowser(String rawUrl, boolean forceReload) {
         String url = normalizeUrl(rawUrl);
         if (url.isEmpty()) {
             url = "http://127.0.0.1:" + getInputPort();
             etUrl.setText(url);
         }
 
-        // 若目标是本机服务端且勾选了自动启动，自动拉起前台 60Hz 服务端
         boolean isLocal = url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost");
         if (isLocal && cbAutoStart.isChecked() && !WuxiaServerService.isRunning()) {
             int targetPort = getInputPort();
@@ -701,6 +1070,8 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         saveUrlHistory(this, url);
         Intent intent = new Intent(this, GameBrowserActivity.class);
         intent.putExtra(GameBrowserActivity.EXTRA_URL, url);
+        intent.putExtra(GameBrowserActivity.EXTRA_FORCE_RELOAD, forceReload);
+        intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         startActivity(intent);
     }
 
@@ -714,7 +1085,7 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         if (!existing.isEmpty()) {
             for (String s : existing.split("\n")) {
                 String t = s.trim();
-                if (!t.isEmpty() && !list.contains(t) && list.size() < 6) {
+                if (!t.isEmpty() && !t.contains("sueenthear.github.io") && !list.contains(t) && list.size() < 6) {
                     list.add(t);
                 }
             }
@@ -733,7 +1104,7 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         if (existing.isEmpty()) return;
         String[] items = existing.split("\n");
         for (final String url : items) {
-            if (url.trim().isEmpty()) continue;
+            if (url.trim().isEmpty() || url.contains("sueenthear.github.io")) continue;
             TextView chip = new TextView(this);
             String shortLbl = url.replaceFirst("^https?://", "");
             if (shortLbl.length() > 28) shortLbl = shortLbl.substring(0, 26) + "…";
@@ -750,10 +1121,73 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
                 @Override
                 public void onClick(View v) {
                     etUrl.setText(url);
-                    openGameBrowser(url);
+                    openGameBrowser(url, false);
                 }
             });
             historyRow.addView(chip);
+        }
+    }
+
+    private void showNicQrDialog(final LanAddressUtil.LanEntry entry) {
+        try {
+            final Bitmap bmp = QrCodeUtil.encodeQr(entry.url, dp(240));
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+            box.setBackgroundColor(Color.parseColor("#0D1526"));
+            box.setPadding(dp(20), dp(18), dp(20), dp(14));
+
+            TextView tvTitle = new TextView(this);
+            tvTitle.setText(entry.kind + " · " + entry.name);
+            tvTitle.setTextColor(Color.parseColor("#FFE69B"));
+            tvTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
+            box.addView(tvTitle);
+
+            TextView tvSub = new TextView(this);
+            tvSub.setText("同局域网好友点「扫码链接」扫描下方二维码即可加入");
+            tvSub.setTextColor(Color.parseColor("#9FB8C8"));
+            tvSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.topMargin = dp(4);
+            slp.bottomMargin = dp(12);
+            tvSub.setLayoutParams(slp);
+            box.addView(tvSub);
+
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(bmp);
+            iv.setBackgroundColor(Color.parseColor("#FFFDF5"));
+            iv.setPadding(dp(8), dp(8), dp(8), dp(8));
+            iv.setLayoutParams(new LinearLayout.LayoutParams(dp(248), dp(248)));
+            box.addView(iv);
+
+            TextView tvUrl = new TextView(this);
+            tvUrl.setText(entry.url);
+            tvUrl.setTextColor(Color.parseColor("#79F8E4"));
+            tvUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            tvUrl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            tvUrl.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ulp.topMargin = dp(12);
+            tvUrl.setLayoutParams(ulp);
+            box.addView(tvUrl);
+
+            new AlertDialog.Builder(this)
+                .setView(box)
+                .setPositiveButton("复制地址", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("wuxia_lan_url", entry.url));
+                        Toast.makeText(MainActivity.this, "已复制：" + entry.url, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+        } catch (Exception ex) {
+            Toast.makeText(this, "二维码生成失败：" + ex.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -764,7 +1198,7 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
 
         if (entries.isEmpty()) {
             TextView empty = new TextView(this);
-            empty.setText("暂未检测到 Wi-Fi / 热点 IP（连接 Wi-Fi 或开启个人热点后点击刷新，本机可用 http://127.0.0.1:" + port + "）");
+            empty.setText("暂未检测到 Wi-Fi / 热点 IP（连接 Wi-Fi 或开启个人热点后点刷新；本机地址：http://127.0.0.1:" + port + "）");
             empty.setTextColor(Color.parseColor("#9BA8B6"));
             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
             empty.setPadding(dp(4), dp(4), dp(4), dp(4));
@@ -780,18 +1214,17 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
             row.setPadding(dp(10), dp(7), dp(8), dp(7));
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rLp.bottomMargin = dp(5);
+            rLp.bottomMargin = dp(6);
             row.setLayoutParams(rLp);
 
             LinearLayout infoCol = new LinearLayout(this);
             infoCol.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            infoCol.setLayoutParams(icLp);
+            infoCol.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView tvUrl = new TextView(this);
             tvUrl.setText(e.url);
             tvUrl.setTextColor(Color.parseColor("#8BF9E8"));
-            tvUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            tvUrl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
             tvUrl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
             infoCol.addView(tvUrl);
 
@@ -802,9 +1235,20 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
             infoCol.addView(tvMeta);
             row.addView(infoCol);
 
+            Button btnQr = makeSmallBtn("二维码", R.drawable.bg_btn_jade, "#E6FFFB");
+            LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(dp(64), dp(32));
+            qrLp.rightMargin = dp(5);
+            btnQr.setLayoutParams(qrLp);
+            btnQr.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showNicQrDialog(e);
+                }
+            });
+            row.addView(btnQr);
+
             Button btnCopy = makeSmallBtn("复制", R.drawable.bg_btn_subtle, "#FFE69B");
-            LinearLayout.LayoutParams bcLp = new LinearLayout.LayoutParams(dp(58), dp(32));
-            btnCopy.setLayoutParams(bcLp);
+            btnCopy.setLayoutParams(new LinearLayout.LayoutParams(dp(52), dp(32)));
             btnCopy.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -814,8 +1258,125 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
                 }
             });
             row.addView(btnCopy);
+
             lanListContainer.addView(row);
         }
+    }
+
+    private String formatUptime(int sec) {
+        if (sec < 60) return sec + "秒";
+        int m = sec / 60;
+        int s = sec % 60;
+        if (m < 60) return m + "分" + s + "秒";
+        return (m / 60) + "时" + (m % 60) + "分";
+    }
+
+    private void refreshClientsList() {
+        clientsListContainer.removeAllViews();
+        if (!WuxiaServerService.isRunning()) {
+            tvClientsSummary.setText("服务端未运行");
+            TextView tv = new TextView(this);
+            tv.setText("启动服务端后，此处将实时列出所有接入玩家的名称、状态、IP、设备信息并支持一键踢出。");
+            tv.setTextColor(Color.parseColor("#8FA0B2"));
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            clientsListContainer.addView(tv);
+            return;
+        }
+
+        String raw = WuxiaServerService.getClientsJson();
+        try {
+            JSONArray arr = new JSONArray(raw != null && !raw.isEmpty() ? raw : "[]");
+            tvClientsSummary.setText("在线接入：" + arr.length() + " 人 · 活跃房间：" + WuxiaServerService.getRoomCount() + " 个");
+            if (arr.length() == 0) {
+                TextView empty = new TextView(this);
+                empty.setText("暂无玩家接入，可让好友扫描上方网卡二维码加入对弈。");
+                empty.setTextColor(Color.parseColor("#9BA8B6"));
+                empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                clientsListContainer.addView(empty);
+                return;
+            }
+
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject c = arr.getJSONObject(i);
+                final int cid = c.optInt("id", 0);
+                final String name = c.optString("name", "访客#" + cid);
+                String status = c.optString("status", "大厅待机");
+                String weapon = c.optString("weapon", "");
+                String ip = c.optString("ip", "未知IP");
+                String device = c.optString("device", "未知设备");
+                int uptime = c.optInt("uptimeSec", 0);
+
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackgroundResource(R.drawable.bg_input);
+                row.setPadding(dp(10), dp(8), dp(8), dp(8));
+                LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                rLp.bottomMargin = dp(6);
+                row.setLayoutParams(rLp);
+
+                LinearLayout info = new LinearLayout(this);
+                info.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                iLp.rightMargin = dp(8);
+                info.setLayoutParams(iLp);
+
+                TextView tvName = new TextView(this);
+                tvName.setText("#" + cid + "  " + name + (weapon.isEmpty() ? "" : (" [" + weapon + "]")));
+                tvName.setTextColor(Color.parseColor("#FFE69B"));
+                tvName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+                tvName.setTypeface(Typeface.DEFAULT_BOLD);
+                info.addView(tvName);
+
+                TextView tvStatus = new TextView(this);
+                tvStatus.setText("状态：" + status + "  ·  在线 " + formatUptime(uptime));
+                tvStatus.setTextColor(Color.parseColor(status.contains("对战中") ? "#6EF5DD" : "#CBE6E0"));
+                tvStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                info.addView(tvStatus);
+
+                TextView tvDev = new TextView(this);
+                tvDev.setText("IP：" + ip + "  ·  设备：" + device);
+                tvDev.setTextColor(Color.parseColor("#9EB2C4"));
+                tvDev.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.8f);
+                info.addView(tvDev);
+
+                row.addView(info);
+
+                Button btnKick = makeSmallBtn("踢出", R.drawable.bg_btn_primary, "#FFF4DC");
+                btnKick.setLayoutParams(new LinearLayout.LayoutParams(dp(58), dp(34)));
+                btnKick.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        confirmKickClient(cid, name);
+                    }
+                });
+                row.addView(btnKick);
+
+                clientsListContainer.addView(row);
+            }
+        } catch (Exception ex) {
+            tvClientsSummary.setText("在线用户读取失败");
+        }
+    }
+
+    private void confirmKickClient(final int cid, final String name) {
+        new AlertDialog.Builder(this)
+            .setTitle("确认踢出用户")
+            .setMessage("确定将「" + name + " (#" + cid + ")」请出本机局域网服务端吗？")
+            .setPositiveButton("踢出", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    boolean ok = WuxiaServerService.kickClient(cid);
+                    Toast.makeText(MainActivity.this,
+                        ok ? ("已踢出 " + name + " (#" + cid + ")") : "该用户已离线",
+                        Toast.LENGTH_SHORT).show();
+                    refreshClientsList();
+                    refreshTopBadge();
+                }
+            })
+            .setNegativeButton("取消", null)
+            .show();
     }
 
     private boolean hasNotifPermission() {
@@ -830,11 +1391,9 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
     }
 
     private void requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33) {
-            if (!hasNotifPermission()) {
-                requestPermissions(new String[]{ Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIF_PERM);
-                return;
-            }
+        if (Build.VERSION.SDK_INT >= 33 && !hasNotifPermission()) {
+            requestPermissions(new String[]{ Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIF_PERM);
+            return;
         }
         try {
             Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
@@ -870,24 +1429,29 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         }
     }
 
-    private void refreshAllStates() {
-        boolean running = WuxiaServerService.isRunning();
-        if (running) {
-            tvServerStatus.setText("● 运行中 · 端口 " + WuxiaServerService.getActivePort()
-                + " · 在线 " + WuxiaServerService.getClientCount() + " 人 · 房间 " + WuxiaServerService.getRoomCount() + " 个");
-            tvServerStatus.setTextColor(Color.parseColor("#6EF5DD"));
-            btnToggleServer.setText("停止服务端");
-            btnToggleServer.setBackgroundResource(R.drawable.bg_btn_primary);
-            btnToggleServer.setTextColor(Color.parseColor("#FFF4DC"));
+    private void refreshTopBadge() {
+        if (WuxiaServerService.isRunning()) {
+            tvTopBadge.setText("● 本机服务运行中 :" + WuxiaServerService.getActivePort()
+                + " · 在线 " + WuxiaServerService.getClientCount() + " 人 · 房间 " + WuxiaServerService.getRoomCount() + "（点此管理）");
+            tvTopBadge.setTextColor(Color.parseColor("#6EF5DD"));
         } else {
-            String err = WuxiaServerService.getLastError();
-            tvServerStatus.setText(err.isEmpty() ? "○ 未启动（点击右侧启动 60Hz 局域网服务端）" : ("✕ 启动异常：" + err));
-            tvServerStatus.setTextColor(Color.parseColor(err.isEmpty() ? "#C8B898" : "#FF8B7B"));
-            btnToggleServer.setText("启动服务端");
-            btnToggleServer.setBackgroundResource(R.drawable.bg_btn_jade);
-            btnToggleServer.setTextColor(Color.parseColor("#E8FFFB"));
+            tvTopBadge.setText("launcher_v2 · 单例横屏引擎 · 本机服务端待启动");
+            tvTopBadge.setTextColor(Color.parseColor("#9CC8C2"));
         }
+    }
 
+    private void refreshStartTabState() {
+        String liveUrl = WebViewHolder.getCurrentUrl();
+        if (liveUrl != null && !liveUrl.isEmpty()) {
+            tvStartSessionTip.setText("● 已有活跃游戏会话：" + liveUrl + "（点「开始游戏」直接无缝回到对局）");
+            tvStartSessionTip.setVisibility(View.VISIBLE);
+        } else {
+            tvStartSessionTip.setVisibility(View.GONE);
+        }
+        refreshHistoryChips();
+    }
+
+    private void refreshSettingsState() {
         boolean notifOk = hasNotifPermission();
         tvNotifState.setText(notifOk ? "✓ 已开启" : "○ 未授权（Android 13+ 建议开启）");
         tvNotifState.setTextColor(Color.parseColor(notifOk ? "#6EF5DD" : "#FFD478"));
@@ -907,8 +1471,36 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         btnOverlayPerm.setText(ovOk ? "权限设置" : "去授权");
         btnOverlayToggle.setText(ovShow ? "隐藏前台保活悬浮窗" : "显示前台保活悬浮窗");
 
+        String liveUrl = WebViewHolder.getCurrentUrl();
+        tvWebViewState.setText(liveUrl != null && !liveUrl.isEmpty()
+            ? ("当前复用 WebView 会话：" + liveUrl)
+            : "当前无活跃内置浏览器页面（全局仅维持唯一实例）");
+    }
+
+    private void refreshAllStates() {
+        refreshTopBadge();
+
+        boolean running = WuxiaServerService.isRunning();
+        if (running) {
+            tvServerStatus.setText("● 运行中 · 端口 " + WuxiaServerService.getActivePort()
+                + " · 在线 " + WuxiaServerService.getClientCount() + " 人 · 房间 " + WuxiaServerService.getRoomCount() + " 个");
+            tvServerStatus.setTextColor(Color.parseColor("#6EF5DD"));
+            btnToggleServer.setText("停止服务端");
+            btnToggleServer.setBackgroundResource(R.drawable.bg_btn_primary);
+            btnToggleServer.setTextColor(Color.parseColor("#FFF4DC"));
+        } else {
+            String err = WuxiaServerService.getLastError();
+            tvServerStatus.setText(err.isEmpty() ? "○ 未启动（点击右侧启动 60Hz 局域网服务端）" : ("✕ 启动异常：" + err));
+            tvServerStatus.setTextColor(Color.parseColor(err.isEmpty() ? "#C8B898" : "#FF8B7B"));
+            btnToggleServer.setText("启动服务端");
+            btnToggleServer.setBackgroundResource(R.drawable.bg_btn_jade);
+            btnToggleServer.setTextColor(Color.parseColor("#E8FFFB"));
+        }
+
+        refreshStartTabState();
         refreshLanList();
-        refreshHistoryChips();
+        refreshClientsList();
+        refreshSettingsState();
         refreshLocalVersionView();
     }
 
@@ -977,7 +1569,7 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
         prefs().edit().putString(KEY_MIRROR, mirror).apply();
         setSyncButtonsEnabled(false);
         tvCloudStatus.setTextColor(Color.parseColor("#FFE69B"));
-        tvCloudStatus.setText("正在测试云端连通性（GitHub API + 代码包通道）...");
+        tvCloudStatus.setText("正在测试云端连通性（版本通道 + 代码包通道）...");
 
         new Thread(new Runnable() {
             @Override
@@ -994,7 +1586,7 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
                         setSyncButtonsEnabled(true);
 
                         StringBuilder sb = new StringBuilder();
-                        sb.append("API 通道：").append(r.apiOk ? ("✓ 连通 (" + r.apiMs + "ms)") : ("✕ 不可达 (" + r.apiMs + "ms)")).append("\n");
+                        sb.append("版本通道：").append(r.apiOk ? ("✓ 连通 (" + r.apiMs + "ms)") : ("✕ 不可达 (" + r.apiMs + "ms)")).append("\n");
                         sb.append("代码包通道：").append(r.zipOk ? ("✓ 连通 (" + r.zipMs + "ms)") : ("✕ 不可达 (" + r.zipMs + "ms)"));
                         if (r.remoteVersion != null) {
                             boolean same = r.remoteVersion.commit.equals(local.commit);
@@ -1026,7 +1618,6 @@ public class MainActivity extends Activity implements WuxiaServerService.Service
             public void run() {
                 try {
                     CloudSyncManager.VersionInfo remoteHint = lastRemoteVer;
-                    // 若尚未测通或更换了镜像，先执行同步前连通性检查
                     if (!lastConnOk || !mirror.equals(lastTestedMirror)) {
                         CloudSyncManager.ConnectivityResult cr = CloudSyncManager.testConnectivity(
                             CloudSyncManager.DEFAULT_REPO, CloudSyncManager.DEFAULT_BRANCH, mirror);

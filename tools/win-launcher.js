@@ -409,7 +409,7 @@ async function syncFromCloud(cfg) {
 
 function printBanner(cfg, ver) {
   console.log('\n==============================================================');
-  console.log('  剑影无双 · Windows 便携启动器 (launcher_v1)');
+  console.log('  剑影无双 · Windows 便携启动器 (launcher_v2)');
   console.log('==============================================================');
   console.log(`  本地代码版本 : ${ver.shortCommit}  ${ver.date ? '(' + ver.date.slice(0, 19).replace('T', ' ') + ')' : ''}`);
   console.log(`  提交说明     : ${ver.message || '-'}`);

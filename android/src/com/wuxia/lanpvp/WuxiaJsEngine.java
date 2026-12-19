@@ -23,6 +23,7 @@ public final class WuxiaJsEngine {
     public interface TransportBridge {
         void sendJson(int clientId, String jsonText);
         void pingClient(int clientId);
+        void closeClient(int clientId);
         void onStatsChanged(int clientCount, int roomCount);
     }
 
@@ -38,6 +39,8 @@ public final class WuxiaJsEngine {
     private Function fnStep;
     private Function fnPingAll;
     private Function fnGetRoomsJson;
+    private Function fnGetClientsJson;
+    private Function fnKickClient;
     private Function fnGetCounts;
 
     private ScheduledFuture<?> tickTask;
@@ -84,17 +87,26 @@ public final class WuxiaJsEngine {
                     String glue =
                         "var __rm = new globalThis.__WuxiaRoomManager();\n" +
                         "var __clients = Object.create(null);\n" +
-                        "function __wuxiaOnConnect(id, welcomeJson) {\n" +
+                        "function __wuxiaOnConnect(id, welcomeJson, metaJson) {\n" +
+                        "  var meta = {};\n" +
+                        "  try { meta = JSON.parse(metaJson || '{}'); } catch (e) {}\n" +
                         "  var c = {\n" +
                         "    id: id,\n" +
                         "    roomId: null,\n" +
                         "    role: null,\n" +
-                        "    name: '侠客' + id,\n" +
+                        "    name: '大厅访客#' + id,\n" +
+                        "    ip: meta.ip || '',\n" +
+                        "    device: meta.device || '未知设备',\n" +
+                        "    userAgent: meta.userAgent || '',\n" +
+                        "    connectedAt: Date.now(),\n" +
                         "    send: function(obj) {\n" +
                         "      __javaBridge.sendJson(id, JSON.stringify(obj));\n" +
                         "    },\n" +
                         "    ping: function() {\n" +
                         "      __javaBridge.pingClient(id);\n" +
+                        "    },\n" +
+                        "    close: function() {\n" +
+                        "      __javaBridge.closeClient(id);\n" +
                         "    }\n" +
                         "  };\n" +
                         "  __clients[id] = c;\n" +
@@ -124,6 +136,14 @@ public final class WuxiaJsEngine {
                         "function __wuxiaGetRoomsJson() {\n" +
                         "  return JSON.stringify(__rm.getRoomSummaries());\n" +
                         "}\n" +
+                        "function __wuxiaGetClientsJson() {\n" +
+                        "  return JSON.stringify(__rm.getClientSummaries());\n" +
+                        "}\n" +
+                        "function __wuxiaKickClient(id, reason) {\n" +
+                        "  var ok = __rm.kickClient(id, reason || '你已被服务端管理员请出服务器');\n" +
+                        "  delete __clients[id];\n" +
+                        "  return ok ? '1' : '0';\n" +
+                        "}\n" +
                         "function __wuxiaGetCounts() {\n" +
                         "  return __rm.clients.size + ':' + __rm.rooms.size;\n" +
                         "}\n";
@@ -135,6 +155,8 @@ public final class WuxiaJsEngine {
                     fnStep = (Function) scope.get("__wuxiaStep", scope);
                     fnPingAll = (Function) scope.get("__wuxiaPingAll", scope);
                     fnGetRoomsJson = (Function) scope.get("__wuxiaGetRoomsJson", scope);
+                    fnGetClientsJson = (Function) scope.get("__wuxiaGetClientsJson", scope);
+                    fnKickClient = (Function) scope.get("__wuxiaKickClient", scope);
                     fnGetCounts = (Function) scope.get("__wuxiaGetCounts", scope);
 
                     lastTickNanos = System.nanoTime();
@@ -200,14 +222,14 @@ public final class WuxiaJsEngine {
         }
     }
 
-    public void onClientConnected(final int clientId, final String welcomeJson) {
+    public void onClientConnected(final int clientId, final String welcomeJson, final String metaJson) {
         if (!started) return;
         executor.execute(new Runnable() {
             @Override
             public void run() {
                 if (!started || rhinoCtx == null) return;
                 try {
-                    fnOnConnect.call(rhinoCtx, scope, scope, new Object[]{ Integer.valueOf(clientId), welcomeJson });
+                    fnOnConnect.call(rhinoCtx, scope, scope, new Object[]{ Integer.valueOf(clientId), welcomeJson, metaJson });
                     notifyCountsIfChanged();
                 } catch (Throwable ignored) {
                 }
@@ -259,6 +281,41 @@ public final class WuxiaJsEngine {
             return fut.get(2, TimeUnit.SECONDS);
         } catch (Exception ignored) {
             return "[]";
+        }
+    }
+
+    public String getClientSummariesJson() {
+        if (!started) return "[]";
+        try {
+            Future<String> fut = executor.submit(new Callable<String>() {
+                @Override
+                public String call() {
+                    if (!started || rhinoCtx == null || fnGetClientsJson == null) return "[]";
+                    Object v = fnGetClientsJson.call(rhinoCtx, scope, scope, new Object[0]);
+                    return Context.toString(v);
+                }
+            });
+            return fut.get(2, TimeUnit.SECONDS);
+        } catch (Exception ignored) {
+            return "[]";
+        }
+    }
+
+    public boolean kickClient(final int clientId, final String reason) {
+        if (!started) return false;
+        try {
+            Future<Boolean> fut = executor.submit(new Callable<Boolean>() {
+                @Override
+                public Boolean call() {
+                    if (!started || rhinoCtx == null || fnKickClient == null) return Boolean.FALSE;
+                    Object v = fnKickClient.call(rhinoCtx, scope, scope, new Object[]{ Integer.valueOf(clientId), reason });
+                    notifyCountsIfChanged();
+                    return "1".equals(Context.toString(v));
+                }
+            });
+            return Boolean.TRUE.equals(fut.get(2, TimeUnit.SECONDS));
+        } catch (Exception ignored) {
+            return false;
         }
     }
 

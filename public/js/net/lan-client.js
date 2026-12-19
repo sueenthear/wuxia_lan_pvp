@@ -16,6 +16,7 @@ const net = {
   p2Name: '断岳',
   lastMoveSent: { f: 0, r: 0, t: 0 },
   holdingHeavyLocal: false,
+  kicked: false,
 
   send(obj) {
     if (this.ws && this.ws.readyState === 1) {
@@ -76,6 +77,14 @@ const net = {
     this.ws.addEventListener('close', () => {
       this.connected = false;
       document.getElementById('lanDot').classList.remove('ok');
+      if (this.kicked) {
+        document.getElementById('lanConnText').textContent = '已被服务端请出（刷新页面可重新连接）';
+        if (this.active) {
+          this.active = false;
+          this.returnToLobby('你已被服务端管理员请出服务器');
+        }
+        return;
+      }
       document.getElementById('lanConnText').textContent = '连接已断开，正在重连...';
       if (this.active) {
         this.active = false;
@@ -131,6 +140,20 @@ const net = {
       }
       case 'error': {
         this.setError(msg.msg);
+        break;
+      }
+      case 'kicked': {
+        this.kicked = true;
+        const reason = msg.msg || '你已被服务端管理员请出服务器';
+        this.setError(reason);
+        if (this.active) {
+          this.active = false;
+          this.returnToLobby(reason);
+        } else {
+          this.roomId = null;
+          document.getElementById('lanBrowse').style.display = '';
+          document.getElementById('lanRoomView').style.display = 'none';
+        }
         break;
       }
       case 'room_list': {

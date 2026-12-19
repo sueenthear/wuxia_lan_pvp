@@ -70,6 +70,14 @@ public final class WuxiaHttpWsServer {
         return engine != null ? engine.getRoomCount() : 0;
     }
 
+    public String getClientsJson() {
+        return engine != null ? engine.getClientSummariesJson() : "[]";
+    }
+
+    public boolean kickClient(int clientId, String reason) {
+        return engine != null && engine.kickClient(clientId, reason);
+    }
+
     public void start() throws Exception {
         if (running) return;
         engine = new WuxiaJsEngine(assets, new WuxiaJsEngine.TransportBridge() {
@@ -83,6 +91,15 @@ public final class WuxiaHttpWsServer {
             public void pingClient(int clientId) {
                 WsConn conn = wsConns.get(clientId);
                 if (conn != null) conn.sendPing();
+            }
+
+            @Override
+            public void closeClient(int clientId) {
+                WsConn conn = wsConns.remove(clientId);
+                if (conn != null) {
+                    conn.sendClose();
+                    conn.closeQuietly();
+                }
             }
 
             @Override
@@ -181,20 +198,57 @@ public final class WuxiaHttpWsServer {
             String upgrade = headers.get("upgrade");
             String wsKey = headers.get("sec-websocket-key");
             if (upgrade != null && upgrade.equalsIgnoreCase("websocket") && wsKey != null && !wsKey.isEmpty()) {
-                handleWebSocket(sock, in, out, wsKey);
+                String ua = headers.get("user-agent") != null ? headers.get("user-agent") : "";
+                String ip = sock.getInetAddress() != null ? sock.getInetAddress().getHostAddress() : "";
+                handleWebSocket(sock, in, out, wsKey, ip, ua);
                 return;
             }
 
-            handleHttp(method, rawTarget, out);
+            handleHttp(sock, method, rawTarget, headers, in, out);
             sock.close();
         } catch (Exception ignored) {
             try { sock.close(); } catch (IOException ignored2) {}
         }
     }
 
-    private void handleHttp(String method, String rawTarget, OutputStream out) throws IOException {
+    private void handleHttp(Socket sock, String method, String rawTarget, Map<String, String> headers, InputStream in, OutputStream out) throws IOException {
         int q = rawTarget.indexOf('?');
         String cleanUrl = q >= 0 ? rawTarget.substring(0, q) : rawTarget;
+        String queryStr = q >= 0 ? rawTarget.substring(q + 1) : "";
+
+        if ("/api/clients".equals(cleanUrl)) {
+            String clientsJson = engine != null ? engine.getClientSummariesJson() : "[]";
+            String roomsJson = engine != null ? engine.getRoomSummariesJson() : "[]";
+            String body = "{\"count\":" + getClientCount() + ",\"rooms\":" + roomsJson + ",\"clients\":" + clientsJson + "}";
+            writeHttpResponse(out, 200, "OK", "application/json; charset=utf-8",
+                body.getBytes(StandardCharsets.UTF_8), "no-store", !"HEAD".equals(method));
+            return;
+        }
+
+        if ("/api/clients/kick".equals(cleanUrl) && "POST".equals(method)) {
+            boolean isLocal = sock.getInetAddress() != null && sock.getInetAddress().isLoopbackAddress();
+            if (!isLocal) {
+                writeHttpResponse(out, 403, "Forbidden", "application/json; charset=utf-8",
+                    "{\"ok\":false,\"error\":\"仅允许本机管理端踢出\"}".getBytes(StandardCharsets.UTF_8), "no-store", true);
+                return;
+            }
+            int contentLen = 0;
+            try {
+                if (headers.containsKey("content-length")) contentLen = Math.min(4096, Integer.parseInt(headers.get("content-length")));
+            } catch (Exception ignored) {}
+            String reqBody = "";
+            if (contentLen > 0) {
+                byte[] b = new byte[contentLen];
+                readFully(in, b, 0, contentLen);
+                reqBody = new String(b, StandardCharsets.UTF_8);
+            }
+            int kickId = parseKickId(queryStr, reqBody);
+            boolean ok = kickId > 0 && kickClient(kickId, "你已被服务端管理员请出服务器");
+            String body = "{\"ok\":" + ok + ",\"id\":" + kickId + "}";
+            writeHttpResponse(out, 200, "OK", "application/json; charset=utf-8",
+                body.getBytes(StandardCharsets.UTF_8), "no-store", true);
+            return;
+        }
 
         if ("/api/version".equals(cleanUrl)) {
             byte[] vBytes;
@@ -251,7 +305,7 @@ public final class WuxiaHttpWsServer {
         }
     }
 
-    private void handleWebSocket(Socket sock, InputStream in, OutputStream out, String wsKey) throws Exception {
+    private void handleWebSocket(Socket sock, InputStream in, OutputStream out, String wsKey, String clientIp, String userAgent) throws Exception {
         MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
         byte[] hash = sha1.digest((wsKey + WS_GUID).getBytes(StandardCharsets.US_ASCII));
         String accept = base64Encode(hash);
@@ -282,8 +336,15 @@ public final class WuxiaHttpWsServer {
             + "\"localUrl\":\"http://localhost:" + port + "\""
             + "}";
 
+        String device = parseDeviceFromUA(userAgent);
+        String metaJson = "{"
+            + "\"ip\":\"" + LanAddressUtil.escapeJson(clientIp) + "\","
+            + "\"device\":\"" + LanAddressUtil.escapeJson(device) + "\","
+            + "\"userAgent\":\"" + LanAddressUtil.escapeJson(userAgent) + "\""
+            + "}";
+
         if (engine != null) {
-            engine.onClientConnected(clientId, welcomeJson);
+            engine.onClientConnected(clientId, welcomeJson, metaJson);
         }
 
         ByteArrayOutputStream fragBuf = new ByteArrayOutputStream();
@@ -484,6 +545,58 @@ public final class WuxiaHttpWsServer {
             off += n;
             rem -= n;
         }
+    }
+
+    private static int parseKickId(String queryStr, String body) {
+        try {
+            if (queryStr != null && queryStr.contains("id=")) {
+                for (String p : queryStr.split("&")) {
+                    if (p.startsWith("id=")) return Integer.parseInt(p.substring(3).trim());
+                }
+            }
+            if (body != null && !body.isEmpty()) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"id\"\\s*:\\s*(\\d+)").matcher(body);
+                if (m.find()) return Integer.parseInt(m.group(1));
+            }
+        } catch (Exception ignored) {}
+        return 0;
+    }
+
+    private static String parseDeviceFromUA(String ua) {
+        if (ua == null || ua.isEmpty()) return "未知设备";
+        String lower = ua.toLowerCase(Locale.US);
+        boolean isWuxiaApp = ua.contains("WuxiaLauncher");
+        String os = "未知系统";
+        String model = "";
+        if (lower.contains("android")) {
+            os = "Android";
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("Android[^;]*;\\s*([^;)]+?)(?:\\s+Build/|[;)])", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(ua);
+            if (m.find()) {
+                String g = m.group(1).trim();
+                if (!g.equalsIgnoreCase("wv") && !g.equalsIgnoreCase("K")) model = g;
+            }
+        }
+        if (model.isEmpty() && isWuxiaApp) {
+            java.util.regex.Matcher wm = java.util.regex.Pattern.compile("WuxiaLauncher/[^\\s]+\\s*\\(([^)]+)\\)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(ua);
+            if (wm.find()) model = wm.group(1).trim();
+        }
+        if ("未知系统".equals(os)) {
+            if (lower.contains("iphone")) os = "iPhone";
+            else if (lower.contains("ipad")) os = "iPad";
+            else if (lower.contains("windows nt")) os = "Windows";
+            else if (lower.contains("mac os x")) os = "macOS";
+            else if (lower.contains("linux")) os = "Linux";
+        }
+        String browser = "浏览器";
+        if (isWuxiaApp) browser = "内置浏览器";
+        else if (lower.contains("; wv)")) browser = "WebView";
+        else if (lower.contains("edga/") || lower.contains("edg/") || lower.contains("edge/")) browser = "Edge";
+        else if (lower.contains("micromessenger")) browser = "微信";
+        else if (lower.contains("mqqbrowser") || lower.contains("qq/")) browser = "QQ浏览器";
+        else if (lower.contains("firefox/")) browser = "Firefox";
+        else if (lower.contains("chrome/")) browser = "Chrome";
+        else if (lower.contains("safari/")) browser = "Safari";
+        return !model.isEmpty() ? (os + " (" + model + ") · " + browser) : (os + " · " + browser);
     }
 
     // 兼容 Android API 24-25（避免使用 API 26+ 才引入的 java.util.Base64）
