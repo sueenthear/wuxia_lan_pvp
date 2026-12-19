@@ -248,12 +248,9 @@ const net = {
     r2.textContent = msg.p2 ? ((msg.p2.ready ? '✓ 已准备' : '未准备') + sk2) : '空位';
     r2.className = 'slot-ready' + (msg.p2 && msg.p2.ready ? ' ok' : '');
 
-    if (msg.mapId) {
-      document.querySelectorAll('.lan-map-btn').forEach(b => b.classList.toggle('active', b.dataset.map === msg.mapId));
-    }
     const mySlotObj = this.role === 'p1' ? msg.p1 : msg.p2;
-    if (mySlotObj && mySlotObj.skill) {
-      document.querySelectorAll('.lan-skill-btn').forEach(b => b.classList.toggle('active', b.dataset.skill === mySlotObj.skill));
+    if (typeof loadoutPicker !== 'undefined') {
+      loadoutPicker.syncLanCards(msg.mapId, mySlotObj && mySlotObj.skill);
     }
 
     const mySlot = this.role === 'p1' ? msg.p1 : msg.p2;
@@ -360,6 +357,7 @@ const net = {
     initAmbientParticles(game.mapId);
     Object.assign(matchStats, { time: 0, playerExecs: 0, aiExecs: 0, parries: 0, wraps: 0, doubles: 0, totalDmg: 0 });
     this.applyHudRoleLabels();
+    if (typeof loadoutPicker !== 'undefined') loadoutPicker.close();
     document.getElementById('startOverlay').classList.add('hidden');
     document.getElementById('pauseOverlay').classList.add('hidden');
     document.getElementById('resultOverlay').classList.add('hidden');
@@ -378,6 +376,7 @@ const net = {
     setMouseLock(false);
     sfx.stopChargeHum();
     game.mode = 'title';
+    if (typeof loadoutPicker !== 'undefined') loadoutPicker.close();
     document.getElementById('pauseOverlay').classList.add('hidden');
     document.getElementById('resultOverlay').classList.add('hidden');
     document.getElementById('hud').classList.remove('visible');

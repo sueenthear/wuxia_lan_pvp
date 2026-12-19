@@ -211,7 +211,7 @@ window.__WUXIA__ = {
   get enemies() { return enemies; },
   get aiBrains() { return aiBrains; },
   aiBrain, swordQis, poisonDarts, waterRipples, COMBAT, ST, WEAPON, SKILLS, MAPS, net, camState,
-  tutorial, TUTORIAL_STEPS, mobileControls,
+  tutorial, TUTORIAL_STEPS, mobileControls, loadoutPicker,
   getMe, getOpp, getActiveTarget, getLivingEnemies,
   toggleFullscreen, setMouseLock, toggleTargetLock, cycleLockedEnemy,
   addCamImpact, resetCameraRig, updateCamera

@@ -324,19 +324,37 @@
               <div class="slot-ready" id="slotP2Ready">空位</div>
             </div>
           </div>
-          <div class="pick-row">
-            <span class="pick-label">比武地图</span>
-            <button class="pick-btn lan-map-btn active" data-map="bamboo">幽影竹林</button>
-            <button class="pick-btn lan-map-btn" data-map="huashan">华山之巅·雪</button>
-            <button class="pick-btn lan-map-btn" data-map="lotus">镜湖荷池</button>
-            <button class="pick-btn lan-map-btn" data-map="imperial">皇家擂台</button>
-          </div>
-          <div class="pick-row" style="margin-bottom:10px;">
-            <span class="pick-label" style="color:#c49eff;">我的E秘技</span>
-            <button class="pick-btn skill lan-skill-btn active" data-skill="poison_dart">流毒标(30s)</button>
-            <button class="pick-btn skill lan-skill-btn" data-skill="qi_break">破气斩(15s)</button>
-            <button class="pick-btn skill lan-skill-btn" data-skill="heal_potion">金创药(3次)</button>
-            <button class="pick-btn skill lan-skill-btn" data-skill="void_phase">归墟影(70s)</button>
+          <div class="loadout-bar lan-loadout">
+            <button type="button" class="loadout-card map-card" id="lanMapCard" aria-label="展开选择比武地图">
+              <div class="loadout-icon map" id="lanMapIcon"></div>
+              <div class="loadout-info">
+                <div class="loadout-head">
+                  <span class="loadout-eyebrow">比武地图</span>
+                  <span class="loadout-tag" id="lanMapTag">圆形 · 月夜竹海</span>
+                </div>
+                <div class="loadout-name" id="lanMapName">幽影竹林</div>
+                <div class="loadout-desc" id="lanMapDesc">经典月下竹林石台，青竹摇影，古灯微明。</div>
+              </div>
+              <div class="loadout-action">
+                <span>更换</span>
+                <span class="loadout-arrow">▸</span>
+              </div>
+            </button>
+            <button type="button" class="loadout-card skill-card" id="lanSkillCard" aria-label="展开选择我的E秘技">
+              <div class="loadout-icon skill" id="lanSkillIcon"></div>
+              <div class="loadout-info">
+                <div class="loadout-head">
+                  <span class="loadout-eyebrow skill">我的 E 秘技</span>
+                  <span class="loadout-tag skill" id="lanSkillTag">CD 30s</span>
+                </div>
+                <div class="loadout-name" id="lanSkillName">流毒标</div>
+                <div class="loadout-desc" id="lanSkillDesc">掷出追魂毒标，命中后敌每移动 2.0m 流失 10 气血，上限 50 伤。</div>
+              </div>
+              <div class="loadout-action skill">
+                <span>更换</span>
+                <span class="loadout-arrow">▸</span>
+              </div>
+            </button>
           </div>
           <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px;">
             <button class="primary-btn" id="btnReady" style="padding:8px 26px; font-size:16px; letter-spacing:4px; text-indent:4px;">准备对弈</button>
@@ -381,21 +399,38 @@
           <p>剑挡剑气<strong>突刺</strong>；枪招架<strong>穿行敌后</strong>，挡剑气<strong>凌空跃砸</strong>；开战前可选 4 种 <strong>E 键秘技</strong> 与 4 张 <strong>3D 地图</strong>。</p>
         </div>
       </div>
-      <div class="pick-row">
-        <span class="pick-label">比武地图</span>
-        <button class="pick-btn map-btn active" data-map="bamboo">幽影竹林</button>
-        <button class="pick-btn map-btn" data-map="huashan">华山之巅·雪(方)</button>
-        <button class="pick-btn map-btn" data-map="lotus">镜湖荷池(倒影)</button>
-        <button class="pick-btn map-btn" data-map="imperial">皇家擂台(方)</button>
+      <div class="loadout-bar">
+        <button type="button" class="loadout-card map-card" id="soloMapCard" aria-label="展开选择比武地图">
+          <div class="loadout-icon map" id="soloMapIcon"></div>
+          <div class="loadout-info">
+            <div class="loadout-head">
+              <span class="loadout-eyebrow">比武地图</span>
+              <span class="loadout-tag" id="soloMapTag">圆形 · 月夜竹海</span>
+            </div>
+            <div class="loadout-name" id="soloMapName">幽影竹林</div>
+            <div class="loadout-desc" id="soloMapDesc">经典月下竹林石台，青竹摇影，古灯微明。</div>
+          </div>
+          <div class="loadout-action">
+            <span>更换</span>
+            <span class="loadout-arrow">▸</span>
+          </div>
+        </button>
+        <button type="button" class="loadout-card skill-card" id="soloSkillCard" aria-label="展开选择E键秘技">
+          <div class="loadout-icon skill" id="soloSkillIcon"></div>
+          <div class="loadout-info">
+            <div class="loadout-head">
+              <span class="loadout-eyebrow skill">E 键秘技</span>
+              <span class="loadout-tag skill" id="soloSkillTag">CD 30s</span>
+            </div>
+            <div class="loadout-name" id="soloSkillName">流毒标</div>
+            <div class="loadout-desc" id="soloSkillDesc">掷出追魂毒标，命中后敌每移动 2.0m 流失 10 气血，上限 50 伤。</div>
+          </div>
+          <div class="loadout-action skill">
+            <span>更换</span>
+            <span class="loadout-arrow">▸</span>
+          </div>
+        </button>
       </div>
-      <div class="pick-row">
-        <span class="pick-label" style="color:#c49eff;">E 键秘技</span>
-        <button class="pick-btn skill skill-btn active" data-skill="poison_dart">流毒标 (CD30)</button>
-        <button class="pick-btn skill skill-btn" data-skill="qi_break">破气斩 (CD15)</button>
-        <button class="pick-btn skill skill-btn" data-skill="heal_potion">金创药 (3次)</button>
-        <button class="pick-btn skill skill-btn" data-skill="void_phase">归墟影 (CD70)</button>
-      </div>
-      <div class="skill-desc" id="skillDescText">流毒标（CD 30s）：掷出淬毒飞标，命中后敌方每移动 2m 流失 10 点气血，上限 50 伤。</div>
       <div class="diff-row" style="margin-bottom:6px;">
         <span class="diff-label">常规对弈</span>
         <button class="diff-btn" data-diff="dummy">演武木桩</button>
@@ -417,6 +452,54 @@
     </div>
 
     <div class="hint-foot" id="startHintFoot">Q=切换流云剑/惊魂枪 · E=施展自选秘技 · 左键=虚招 · 右键=蓄劲(1.5×破虚)/剑气/枪贯穿 · 空格=招架 · Shift=滑步 · F=破击 · Alt=锁鼠 · 中键=自由视角 · F11=全屏</div>
+  </div>
+</div>
+
+<!-- Independent Expandable Map Picker Page -->
+<div class="overlay picker-overlay hidden" id="mapPickerOverlay" role="dialog" aria-modal="true" aria-labelledby="mapPickerTitle">
+  <div class="picker-page map-page">
+    <div class="picker-header">
+      <div class="picker-title-wrap">
+        <div class="picker-title" id="mapPickerTitle">比 武 地 图</div>
+        <div class="picker-sub" id="mapPickerSub">已收录 4 张 3D 演武地图 · 点击卡片即选并返回</div>
+      </div>
+      <button type="button" class="picker-close-btn" id="btnCloseMapPicker">返回 ✕</button>
+    </div>
+    <div class="picker-toolbar">
+      <div class="picker-filters" id="mapPickerFilters"></div>
+      <div class="picker-current-pill" id="mapPickerCurrent">当前：幽影竹林</div>
+    </div>
+    <div class="picker-body">
+      <div class="picker-grid map-grid" id="mapPickerGrid"></div>
+    </div>
+    <div class="picker-footer">
+      <span>选择后主页仅展示已选地图 · 后续新增地图将自动平铺收录</span>
+      <span>按 Esc 或点击空白处返回</span>
+    </div>
+  </div>
+</div>
+
+<!-- Independent Expandable E-Skill Picker Page -->
+<div class="overlay picker-overlay hidden" id="skillPickerOverlay" role="dialog" aria-modal="true" aria-labelledby="skillPickerTitle">
+  <div class="picker-page skill-page">
+    <div class="picker-header">
+      <div class="picker-title-wrap">
+        <div class="picker-title skill" id="skillPickerTitle">武 学 秘 技</div>
+        <div class="picker-sub" id="skillPickerSub">已收录 4 门 E 键秘技 · 点击卡片即选并返回</div>
+      </div>
+      <button type="button" class="picker-close-btn" id="btnCloseSkillPicker">返回 ✕</button>
+    </div>
+    <div class="picker-toolbar">
+      <div class="picker-filters" id="skillPickerFilters"></div>
+      <div class="picker-current-pill skill" id="skillPickerCurrent">当前：流毒标</div>
+    </div>
+    <div class="picker-body">
+      <div class="picker-grid skill-grid" id="skillPickerGrid"></div>
+    </div>
+    <div class="picker-footer">
+      <span>选择后主页仅展示已选秘技 · 后续新增秘技将自动平铺收录</span>
+      <span>按 Esc 或点击空白处返回</span>
+    </div>
   </div>
 </div>
 
@@ -496,8 +579,9 @@
 <script src="js/engine/renderer3d.js"></script>
 <script src="js/engine/overlay2d.js"></script>
 
-<!-- HUD、局域网联机客户端与交互输入 -->
+<!-- HUD、地图/秘技独立展开选择页、局域网联机客户端与交互输入 -->
 <script src="js/ui/hud.js"></script>
+<script src="js/ui/loadout-picker.js"></script>
 <script src="js/net/lan-client.js"></script>
 <script src="js/ui/input.js"></script>
 <script src="js/ui/mobile-controls.js"></script>

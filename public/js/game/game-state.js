@@ -286,6 +286,7 @@ const game = {
     }
 
     camState.freeYaw = player.yaw;
+    if (typeof loadoutPicker !== 'undefined') loadoutPicker.close();
     document.getElementById('startOverlay').classList.add('hidden');
     document.getElementById('pauseOverlay').classList.add('hidden');
     document.getElementById('resultOverlay').classList.add('hidden');
@@ -392,6 +393,10 @@ const game = {
     this.camExecTimer = 0;
     camState.deathAnchor = null;
     if (typeof resetCameraRig === 'function') resetCameraRig(true);
+    if (typeof loadoutPicker !== 'undefined') {
+      loadoutPicker.close();
+      loadoutPicker.syncSoloCards();
+    }
     document.getElementById('pauseOverlay').classList.add('hidden');
     document.getElementById('resultOverlay').classList.add('hidden');
     document.getElementById('hud').classList.remove('visible');

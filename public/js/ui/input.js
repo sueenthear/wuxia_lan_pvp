@@ -152,6 +152,10 @@ window.addEventListener('keydown', (e) => {
   keys[code] = true;
 
   if (code === 'Escape' || code === 'KeyP') {
+    if (code === 'Escape' && typeof loadoutPicker !== 'undefined' && loadoutPicker.isOpen()) {
+      loadoutPicker.close();
+      return;
+    }
     if (game.mode === 'playing' || game.mode === 'paused') game.togglePause();
     return;
   }
@@ -282,12 +286,17 @@ window.addEventListener('blur', () => {
 
 // Start Overlay Mode Tabs & LAN Lobby Buttons
 document.getElementById('tabLan').addEventListener('click', () => {
+  if (typeof loadoutPicker !== 'undefined') loadoutPicker.close();
   document.getElementById('tabLan').classList.add('active');
   document.getElementById('tabSolo').classList.remove('active');
   document.getElementById('panelLan').style.display = '';
   document.getElementById('panelSolo').style.display = 'none';
 });
 document.getElementById('tabSolo').addEventListener('click', () => {
+  if (typeof loadoutPicker !== 'undefined') {
+    loadoutPicker.close();
+    loadoutPicker.syncSoloCards();
+  }
   document.getElementById('tabSolo').classList.add('active');
   document.getElementById('tabLan').classList.remove('active');
   document.getElementById('panelSolo').style.display = '';
@@ -341,45 +350,7 @@ document.getElementById('btnStartNow').addEventListener('click', () => { sfx.ini
 document.getElementById('btnSwapRole').addEventListener('click', () => net.send({ type: 'swap_role' }));
 document.getElementById('btnLeaveRoom').addEventListener('click', () => net.send({ type: 'leave_room' }));
 
-// LAN Room Map & E-Skill Selector Bindings
-document.querySelectorAll('.lan-map-btn[data-map]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const mapId = btn.dataset.map;
-    if (!MAPS[mapId]) return;
-    net.send({ type: 'set_map', mapId });
-  });
-});
-document.querySelectorAll('.lan-skill-btn[data-skill]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const skillId = btn.dataset.skill;
-    if (!SKILLS[skillId]) return;
-    net.send({ type: 'set_skill', skillId });
-  });
-});
-
-// Solo Map & E-Skill Selector Bindings (with live 3D map preview behind overlay!)
-document.querySelectorAll('.map-btn[data-map]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const mapId = btn.dataset.map;
-    if (!MAPS[mapId]) return;
-    document.querySelectorAll('.map-btn[data-map]').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    game.mapId = mapId;
-    initAmbientParticles(mapId);
-  });
-});
-document.querySelectorAll('.skill-btn[data-skill]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const skillId = btn.dataset.skill;
-    if (!SKILLS[skillId]) return;
-    document.querySelectorAll('.skill-btn[data-skill]').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    game.selectedSkill = skillId;
-    player.setSkill(skillId);
-    const sd = document.getElementById('skillDescText');
-    if (sd) sd.textContent = SKILLS[skillId].desc;
-  });
-});
+// Map & E-Skill selection is handled by dedicated expandable pages in loadout-picker.js
 
 // Solo & Common UI Button Bindings
 document.querySelectorAll('.diff-btn[data-diff]').forEach(btn => {
