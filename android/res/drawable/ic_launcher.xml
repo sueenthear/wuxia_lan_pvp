@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ink-midnight medallion background -->
+    <path
+        android:fillColor="#0B1322"
+        android:pathData="M18,0 L90,0 A18,18 0 0,1 108,18 L108,90 A18,18 0 0,1 90,108 L18,108 A18,18 0 0,1 0,90 L0,18 A18,18 0 0,1 18,0 Z" />
+    <!-- Outer gold ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#E8C36A"
+        android:strokeWidth="3.2"
+        android:pathData="M54,10 A44,44 0 1,0 54,98 A44,44 0 1,0 54,10 Z" />
+    <!-- Subtle inner Taiji halo -->
+    <path
+        android:fillColor="#132638"
+        android:pathData="M54,18 A36,36 0 1,0 54,90 A36,36 0 1,0 54,18 Z" />
+    <!-- Crossed crimson-tassel Spear -->
+    <path
+        android:fillColor="#FFAE78"
+        android:pathData="M24,22 L38,30 L32,36 Z" />
+    <path
+        android:strokeColor="#E69A64"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:pathData="M34,34 L80,80" />
+    <path
+        android:fillColor="#E84545"
+        android:pathData="M33,35 L42,40 L37,46 Z" />
+    <!-- Crossed Jade Flowing-Cloud Sword -->
+    <path
+        android:fillColor="#7CF9E6"
+        android:pathData="M85,21 L72,26 L36,62 L44,70 L80,34 Z" />
+    <path
+        android:fillColor="#F5D376"
+        android:pathData="M29,57 L51,79 L46,84 L24,62 Z" />
+    <path
+        android:strokeColor="#D5F8F0"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M36,72 L24,84" />
+    <path
+        android:fillColor="#F5D376"
+        android:pathData="M22,82 A4,4 0 1,0 26,86 A4,4 0 1,0 22,82 Z" />
+</vector>

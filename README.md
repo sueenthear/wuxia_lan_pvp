@@ -2,6 +2,15 @@
 
 零外部依赖的 Node.js 60Hz 权威后端 + 纯 WebGL 3D 武侠局域网双人实时联机 & 单人试炼游戏（**现已支持手机/平板自动设备检测与王者荣耀风格 MOBA 虚拟按键**）。支持 **四张风格迥异的 3D 比武地图**（幽影竹林 / 华山之巅雪景 / 镜湖荷池实时倒影 / 皇家擂台）、**双武器随时切换**（流云剑 ⇄ 惊魂枪）、**四大自选 E 键武学秘技**、**24 招手把手武学引导**，以及局域网 1v1 实时对弈与 **演武木桩 / 常规 AI / 三英战吕布 (1v3) / 海神九考 (9 连战·引血) / 片叶不沾身 (1 血无伤)** 多种单人挑战模式。
 
+## 免安装成品下载（GitHub Releases）
+
+前往仓库 [**Releases 页面**](https://github.com/sueenthear/wuxia_lan_pvp/releases/latest) 可直接下载开箱即用的可执行文件：
+- **Windows 独立服务端（`wuxia-server-win-x64.exe`）**：基于 Node.js SEA 内嵌全部 `public/` 前端资源与 60Hz 权威后端，**无需安装 Node.js、无需附带其他文件**，双击即可在局域网开服（支持传参改端口：`wuxia-server-win-x64.exe 3601`）。
+- **Android 二合一安装包（`wuxia-android-v7.1.apk`，Android 7.0+，仅 ~0.75 MB）**：
+  1. **内置同源 60Hz 局域网服务端**：纯 Java HTTP + RFC 6455 WebSocket 搭配 Rhino 运行时直接运行桌面同源 `server/*.js` 引擎，手机连 Wi-Fi 或开热点即可建房与电脑/iPhone/安卓跨端联机，自动识别并一键复制局域网 IP；
+  2. **完整后台保活引导**：前台常驻通知 + CPU/Wi-Fi 锁屏保活锁 + **一键引导忽略电池优化白名单** + **可拖拽前台悬浮窗保活胶囊**（点击胶囊可快速进游戏、复制 IP 或停止服务）；
+  3. **内置横屏全屏 WebView 小型浏览器**：强制横屏沉浸式全屏（隐藏状态栏/导航栏并铺满挖孔屏），支持指向任意自定义链接（本机服务 `http://127.0.0.1:3600`、好友局域网 `http://192.168.x.x:3600`、在线单机版或任意网址），点击左侧边缘可拖拽「链」胶囊随时切换链接与历史记录。
+
 ## 服务端环境要求：Node.js 安装指南
 
 > **说明**：
@@ -93,6 +102,20 @@ wuxia/
 ├── server.js                          # 服务端入口：组装 HTTP/WS/房间管理器与 60Hz 主循环
 ├── start.bat                          # Windows 一键启动脚本
 ├── README.md                          # 说明文档与版本更新日志
+├── tools/                             # 独立构建工具链（无仓库内 node_modules 依赖）
+│   ├── build-win-exe.js               # Node.js SEA 打包脚本 -> dist/wuxia-server-win-x64.exe
+│   └── build-android-apk.js           # Android SDK 直接编译/对齐/签名 -> dist/wuxia-android-v7.1.apk
+├── android/                           # Android 二合一客户端源码（API 24–34，纯 Android SDK + Rhino）
+│   ├── AndroidManifest.xml            # 权限声明（前台服务/悬浮窗保活/电池优化白名单/网络）与横屏浏览器配置
+│   ├── res/                           # 水墨矢量图标、卡片/按钮/悬浮胶囊样式与全屏主题
+│   └── src/com/wuxia/lanpvp/
+│       ├── AssetProvider.java         # 资源读取抽象层（APK AssetManager / JVM 测试复用）
+│       ├── LanAddressUtil.java        # Android Wi-Fi / 热点 / 以太网 IPv4 智能分类与排序
+│       ├── WuxiaJsEngine.java         # Rhino 1.7.15.1 单线程 60Hz 同源权威 JS 引擎宿主
+│       ├── WuxiaHttpWsServer.java     # 零依赖纯 Java HTTP 静态分发 + /api/info + RFC 6455 WebSocket 服务端
+│       ├── WuxiaServerService.java    # 前台服务 + WakeLock/WifiLock + 可拖拽前台悬浮窗保活胶囊
+│       ├── MainActivity.java          # 控制台：服务端启停 / LAN IP 复制 / 保活权限引导 / 浏览器链接入口
+│       └── GameBrowserActivity.java   # 强制横屏沉浸式全屏 WebView 小型浏览器（支持指向任意链接）
 ├── server/                            # Node.js 权威后端模块（CommonJS）
 │   ├── ws-client.js                   # 纯 Node RFC 6455 WebSocket 帧编解码与连接封装
 │   ├── lan-discovery.js               # 本机多网卡/局域网 IP 智能分类与优先级排序
@@ -137,7 +160,15 @@ wuxia/
 
 ## 历次版本更新日志
 
-### v7.1（当前版本 · 手机端设备检测 & 王者荣耀风格 MOBA 虚拟按键）
+### v7.1.1（当前版本 · Windows 独立 EXE、Android 服务端/横屏浏览器二合一 APK 与手机滑步断蓄）
+- **Windows 免安装服务端 EXE（[build-win-exe.js](tools/build-win-exe.js)）**：使用 Node.js 24 原生 SEA 将服务端与全部 22 个前端文件打包进单个 `wuxia-server-win-x64.exe`，零依赖双击即开。
+- **Android 服务端 + 保活 + 横屏全屏内置 WebView 浏览器 APK（[android/](android/) / [build-android-apk.js](tools/build-android-apk.js)）**：
+  - 纯 Java HTTP + RFC 6455 WebSocket 服务端通过 Rhino 解释模式直接运行与桌面 100% 同源的 60Hz 权威引擎，实测可与 PC / 手机跨端流畅联机。
+  - 集成前台服务通知、WakeLock/WifiLock、**一键忽略电池优化引导**与**可拖拽前台悬浮窗保活胶囊**。
+  - 内置强制横屏沉浸式全屏 `WebView` 小型浏览器（硬件加速 WebGL / Web Audio / 多点触控 / 明文 HTTP 局域网支持），可指向任意自定义链接并带左侧边缘悬浮切换条与历史记录。
+- **手机端单指「滑步断蓄」手势 & 教程同步**：按住 `蓄劲` 滑动到 `滑步` 按键上松手即触发滑步打断蓄力（带实时高光「松手断蓄!」提示），并同步加入 24 招武学引导第 3 课手机端实时教学。
+
+### v7.1（手机端设备检测 & 王者荣耀风格 MOBA 虚拟按键）
 - **智能设备自动检测 & 手动切换（[mobile-controls.js](public/js/ui/mobile-controls.js)）**：综合检测移动端 UA（Android / iOS / HarmonyOS / iPadOS）、粗指针媒体查询 (`pointer: coarse`) 与触控屏视口，自动启用 `body.is-mobile` 触屏模式；支持 URL 参数 `?mobile=1` / `?mobile=0` 强制覆盖，以及主界面设备胶囊与局内 `触屏: 开/关` 按钮一键切换。
 - **王者荣耀风格 MOBA 双手虚拟键位（支持单人全部模式、24 招教学与局域网 2P 实时联机）**：
   - **左下角 360° 轻跟随虚拟摇杆**：独立 `pointerId` 追踪，支持模拟方向移动与指定方向滑步，单人及局域网 2P 均原生支持连续摇杆向量。
