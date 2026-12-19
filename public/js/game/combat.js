@@ -34,6 +34,7 @@ function triggerSpearParryPassThrough(def, atk) {
     spawnAfterimage(def, pt.x, 0.08 * Math.sin(f * PI), pt.z, def.yaw, [1.0, 0.72, 0.38], 0.38);
   }
   sfx.playWrapDash();
+  addCamImpact({ shake: 0.24, zoom: 0.42, fov: 2.8, roll: 0.022, freq: 54 });
 }
 
 function spawnPoisonDart(owner, opp) {
@@ -69,7 +70,7 @@ function resolveSkillQiBreak(atk, def) {
   const mx = (atk.x + def.x) * 0.5, my = 1.28, mz = (atk.z + def.z) * 0.5;
   sfx.playImpact(true, true);
   game.hitStop = 0.095;
-  game.camShake = 0.42;
+  addCamImpact({ shake: 0.50, zoom: -0.68, fov: -4.2, roll: 0.036, kickX: toX * 0.24, kickZ: toZ * 0.24, freq: 44 });
   addShockwave(mx, my, mz, [0.42, 0.96, 1.0], 0.25, 4.6, 0.38, PI * 0.5, atk.yaw, true);
   addSlashRift(mx, my, mz, atk.yaw, 0.35, [0.45, 0.98, 1.0], 4.8, 0.45);
   addDynLight(mx, my, mz, [0.45, 0.96, 1.0], 9.2, 0.38);
@@ -114,6 +115,13 @@ function spawnSwordQi(owner, opp) {
   };
   swordQis.push(qi);
   sfx.playSwordQiRelease();
+  addCamImpact({
+    shake: 0.16 + chargeRatio * 0.18,
+    zoom: 0.28 + chargeRatio * 0.34,
+    fov: 2.0 + chargeRatio * 2.4,
+    roll: 0.012 + chargeRatio * 0.014,
+    freq: 52
+  });
   addShockwave(qi.x, qi.y, qi.z, col, 0.35, 2.8 + chargeRatio * 1.8, 0.34, PI * 0.5, owner.yaw, tier === 3);
   addDynLight(qi.x, qi.y, qi.z, col, 6.0 + chargeRatio * 4.5, 0.34);
   spawnParticles({
@@ -212,7 +220,14 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
       sfx.playWrapDash();
       sfx.playImpact(false, false);
       game.hitStop = 0.085;
-      game.camShake = 0.34;
+      addCamImpact({
+        shake: isSpear ? 0.42 : 0.38,
+        zoom: isSpear ? 0.62 : 0.48,
+        fov: isSpear ? 4.2 : 3.4,
+        roll: 0.028,
+        kickY: isSpear ? 0.28 : 0,
+        freq: 50
+      });
       const fxCol = isSpear ? [1.0, 0.62, 0.32] : [0.35, 1.0, 0.88];
       addShockwave(mx, my, mz, fxCol, 0.25, 3.6, 0.36, PI * 0.5, atk.yaw, false);
       addDynLight(mx, my, mz, fxCol, 7.2, 0.35);
@@ -265,6 +280,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     // 1B: 虚招 vs 蓄劲霸体 -> 蓄劲不受打断!
     if (def.isHeavySuperArmor()) {
       sfx.playParryClang(false);
+      addCamImpact({ shake: 0.14, zoom: -0.16, fov: -1.0, roll: 0.010, freq: 62 });
       spawnParticles({ x: mx, y: my, z: mz, count: 12, color: [1.0, 0.8, 0.3], minSpd: 2, maxSpd: 6, type: 1 });
       addFloatingText(def.x, 2.2, def.z, '蓄劲霸体!', '#ffd26b', 0.9);
       return;
@@ -274,6 +290,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     if (kind === 'FEINT' && def.isFeinting() && !def.hitDone) {
       sfx.playParryClang(false);
       game.hitStop = 0.06;
+      addCamImpact({ shake: 0.28, zoom: 0.34, fov: 2.2, roll: 0.022, freq: 58 });
       addShockwave(mx, my, mz, [0.75, 0.95, 1.0], 0.15, 2.2, 0.25, PI * 0.5, atk.yaw, false);
       spawnParticles({ x: mx, y: my, z: mz, count: 18, color: [0.85, 0.95, 1.0], minSpd: 3, maxSpd: 8, type: 1 });
       addCalligraphy('轻兵交锋', '双虚相抵', '#c9ecff', false);
@@ -315,8 +332,21 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     sfx.playImpact(heavyFeel, false);
     game.hitStop = isSpearMultiThrust ? 0.015 : (heavyFeel ? 0.055 : 0.032);
     if (heavyFeel) {
-      game.camShake = Math.max(game.camShake, 0.2);
+      const isX2 = kind === 'FEINT_X2';
+      addCamImpact({
+        shake: isX2 ? 0.36 : 0.28,
+        zoom: isX2 ? -0.46 : -0.36,
+        fov: isX2 ? -3.0 : -2.4,
+        roll: isX2 ? 0.030 : 0.022,
+        kickX: toX * 0.16,
+        kickZ: toZ * 0.16,
+        freq: 52
+      });
       addShockwave(mx, my, mz, isSpear ? [1.0, 0.62, 0.32] : [0.42, 0.98, 0.96], 0.2, 3.0, 0.26, PI * 0.5, atk.yaw, false);
+    } else if (isSpearMultiThrust) {
+      addCamImpact({ shake: 0.11, zoom: -0.14, fov: -0.9, roll: 0.009, freq: 64 });
+    } else {
+      addCamImpact({ shake: 0.15, zoom: -0.20, fov: -1.3, roll: 0.012, freq: 60 });
     }
     if (riftRoll !== null) {
       addSlashRift(mx, my, mz, atk.yaw + (isSpear ? PI * 0.5 : 0), riftRoll, isSpear ? [1.0, 0.62, 0.32] : [0.45, 1.0, 0.92], heavyFeel ? 3.8 : 3.2, 0.36);
@@ -343,7 +373,16 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
   if (kind === 'SPEAR_VAULT_STAB') {
     sfx.playImpact(true, true);
     game.hitStop = 0.11;
-    game.camShake = 0.44;
+    addCamImpact({
+      shake: 0.58,
+      zoom: -0.82,
+      fov: -5.0,
+      roll: 0.044,
+      kickX: toX * 0.30,
+      kickY: -0.26,
+      kickZ: toZ * 0.30,
+      freq: 40
+    });
     addShockwave(mx, my, mz, [1.0, 0.55, 0.25], 0.25, 4.8, 0.40, PI * 0.5, atk.yaw, true);
     addSlashRift(mx, my, mz, atk.yaw + PI * 0.5, 0, [1.0, 0.62, 0.28], 4.8, 0.45);
     addDynLight(mx, my, mz, [1.0, 0.58, 0.26], 9.2, 0.36);
@@ -363,7 +402,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     if (def.isParrying()) {
       sfx.playParryClang(true);
       game.hitStop = 0.13;
-      game.camShake = 0.42;
+      addCamImpact({ shake: 0.50, zoom: -0.68, fov: -4.2, roll: 0.038, freq: 56 });
       addShockwave(mx, my, mz, [1.0, 0.92, 0.65], 0.25, 4.8, 0.42, PI * 0.5, def.yaw, true);
       addShockwave(mx, my, mz, [0.85, 0.95, 1.0], 0.2, 3.4, 0.32, 0, 0, false);
       addDynLight(mx, my, mz, [1.0, 0.92, 0.7], 9.0, 0.42);
@@ -391,7 +430,7 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     if (def.state === ST.HEAVY_SLASH && def.stateT >= def.moveHitT - 0.10 && def.stateT <= def.moveHitT + 0.18 && !def.hitDone) {
       sfx.playParryClang(true);
       game.hitStop = 0.12;
-      game.camShake = 0.45;
+      addCamImpact({ shake: 0.56, zoom: 0.64, fov: 4.2, roll: 0.040, freq: 44 });
       addShockwave(mx, my, mz, [1.0, 0.72, 0.3], 0.3, 5.2, 0.45, PI * 0.5, atk.yaw, true);
       addDynLight(mx, my, mz, [1.0, 0.75, 0.35], 9.0, 0.4);
       spawnParticles({ x: mx, y: my, z: mz, count: 44, color: [1.0, 0.78, 0.35], minSpd: 5, maxSpd: 14, type: 1 });
@@ -410,7 +449,15 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
       const dmg = Math.round(baseHeavy * COMBAT.HEAVY_VS_FEINT_MULT);
       sfx.playImpact(true, true);
       game.hitStop = 0.12;
-      game.camShake = 0.46;
+      addCamImpact({
+        shake: 0.60,
+        zoom: -0.84,
+        fov: -5.4,
+        roll: 0.046,
+        kickX: toX * 0.32,
+        kickZ: toZ * 0.32,
+        freq: 38
+      });
       addShockwave(mx, my, mz, [1.0, 0.45, 0.18], 0.3, 5.0, 0.44, PI * 0.5, atk.yaw, true);
       addSlashRift(mx, my, mz, atk.yaw, isSpear ? 1.55 : 0.25, [1.0, 0.52, 0.18], isSpear ? 4.4 : 3.8, 0.42);
       addDynLight(mx, my, mz, [1.0, 0.48, 0.2], 9.2, 0.4);
@@ -430,7 +477,15 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     // 2D: Raw uncontested Heavy hit
     sfx.playImpact(true, false);
     game.hitStop = 0.07;
-    game.camShake = 0.26;
+    addCamImpact({
+      shake: 0.34,
+      zoom: -0.44,
+      fov: -2.8,
+      roll: 0.026,
+      kickX: toX * 0.18,
+      kickZ: toZ * 0.18,
+      freq: 42
+    });
     addShockwave(mx, my, mz, [1.0, 0.65, 0.28], 0.2, 3.2, 0.3, PI * 0.5, atk.yaw, false);
     if (isSpear) addSlashRift(mx, my, mz, atk.yaw, 1.55, [1.0, 0.68, 0.28], 4.0, 0.34);
     spawnParticles({ x: mx, y: my, z: mz, count: 24, color: [1.0, 0.7, 0.32], minSpd: 3, maxSpd: 9, type: 1 });
@@ -448,7 +503,15 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     sfx.playImpact(true, true);
     sfx.playParryClang(false);
     game.hitStop = 0.11;
-    game.camShake = 0.42;
+    addCamImpact({
+      shake: 0.56,
+      zoom: -0.78,
+      fov: -4.8,
+      roll: 0.042,
+      kickX: toX * 0.28,
+      kickZ: toZ * 0.28,
+      freq: 46
+    });
     addShockwave(mx, my, mz, [0.95, 0.96, 1.0], 0.25, 4.8, 0.4, PI * 0.5, atk.yaw, true);
     addSlashRift(mx, my, mz, atk.yaw, 0.52, [0.92, 0.96, 1.0], 4.6, 0.48);
     addSlashRift(mx, my, mz, atk.yaw, -0.52, [1.0, 0.88, 0.55], 4.6, 0.48);
@@ -466,7 +529,15 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
   if (kind === 'THRUST') {
     sfx.playImpact(true, true);
     game.hitStop = 0.12;
-    game.camShake = 0.48;
+    addCamImpact({
+      shake: 0.60,
+      zoom: -0.84,
+      fov: -5.2,
+      roll: 0.044,
+      kickX: toX * 0.34,
+      kickZ: toZ * 0.34,
+      freq: 48
+    });
     addShockwave(mx, my, mz, [0.55, 0.96, 1.0], 0.25, 5.6, 0.44, PI * 0.5, atk.yaw, true);
     addSlashRift(mx, my, mz, atk.yaw + PI * 0.5, 0, [0.55, 0.96, 1.0], 5.2, 0.5);
     addDynLight(mx, my, mz, [0.55, 0.96, 1.0], 9.8, 0.42);
@@ -483,7 +554,14 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
   if (kind === 'SPEAR_SLAM') {
     sfx.playSpearSlam();
     game.hitStop = 0.13;
-    game.camShake = 0.64;
+    addCamImpact({
+      shake: 0.82,
+      zoom: 0.96,
+      fov: 6.0,
+      roll: 0.056,
+      kickY: -0.95,
+      freq: 30
+    });
     addShockwave(atk.x, 0.22, atk.z, [1.0, 0.68, 0.28], 0.35, 6.8, 0.48, 0, 0, true);
     addShockwave(mx, 0.45, mz, [1.0, 0.88, 0.52], 0.25, 5.0, 0.38, 0, 0, false);
     addDynLight(mx, 1.1, mz, [1.0, 0.68, 0.28], 11.5, 0.46);
@@ -505,7 +583,15 @@ function resolveMeleeStrikeSingle(atk, def, kind, alreadyRewarded) {
     const lbl = kind === 'C1' ? '绕背·撩' : (kind === 'C2' ? '绕背·刺' : (isX2 ? 'X字斩!' : 'X字斩'));
     sfx.playImpact(isX2, isX2);
     game.hitStop = isX2 ? 0.10 : 0.048;
-    game.camShake = isX2 ? 0.42 : 0.18;
+    addCamImpact({
+      shake: isX2 ? 0.52 : 0.22,
+      zoom: isX2 ? -0.74 : -0.28,
+      fov: isX2 ? -4.6 : -1.8,
+      roll: isX2 ? 0.042 : 0.018,
+      kickX: isX2 ? toX * 0.28 : 0,
+      kickZ: isX2 ? toZ * 0.28 : 0,
+      freq: isX2 ? 42 : 56
+    });
     addShockwave(mx, my, mz, [0.42, 1.0, 0.88], 0.2, isX2 ? 4.8 : 2.6, 0.34, isX2 ? 0 : PI * 0.5, atk.yaw, isX2);
     const roll = kind === 'C3' ? 0.78 : (isX2 ? -0.78 : (idx - 1) * 0.55);
     addSlashRift(mx, my, mz, atk.yaw, roll, [0.45, 1.0, 0.9], (idx === 2) ? 4.4 : 3.2, 0.40);
@@ -554,7 +640,13 @@ function resolveSpearPierceHit(atk, def) {
   if (def.isParrying()) {
     sfx.playParryClang(true);
     game.hitStop = 0.13;
-    game.camShake = isFull ? 0.52 : 0.40;
+    addCamImpact({
+      shake: isFull ? 0.64 : 0.48,
+      zoom: isFull ? -0.78 : -0.62,
+      fov: isFull ? -4.8 : -3.8,
+      roll: isFull ? 0.048 : 0.036,
+      freq: 52
+    });
     addShockwave(mx, my, mz, isFull ? [1.0, 0.84, 0.36] : [0.92, 0.96, 1.0], 0.25, 5.2, 0.42, PI * 0.5, def.yaw, true);
     addDynLight(mx, my, mz, [1.0, 0.88, 0.52], 9.5, 0.42);
     spawnParticles({ x: mx, y: my, z: mz, count: 44, color: [1.0, 0.86, 0.45], minSpd: 4, maxSpd: 14, type: 1 });
@@ -587,7 +679,15 @@ function resolveSpearPierceHit(atk, def) {
   const col = isFull ? [1.0, 0.84, 0.34] : [1.0, 0.54, 0.24];
   sfx.playImpact(true, isFull || beatFeint);
   game.hitStop = isFull ? 0.13 : 0.085;
-  game.camShake = isFull ? 0.58 : 0.34;
+  addCamImpact({
+    shake: isFull ? 0.72 : (beatFeint ? 0.56 : 0.42),
+    zoom: isFull ? -0.92 : (beatFeint ? -0.76 : -0.58),
+    fov: isFull ? -5.8 : (beatFeint ? -4.8 : -3.6),
+    roll: isFull ? 0.052 : 0.034,
+    kickX: toX * (isFull ? 0.38 : 0.22),
+    kickZ: toZ * (isFull ? 0.38 : 0.22),
+    freq: isFull ? 36 : 44
+  });
   addShockwave(mx, my, mz, col, 0.3, isFull ? 6.2 : 4.2, 0.42, PI * 0.5, atk.yaw, isFull);
   addSlashRift(mx, my, mz, atk.yaw + PI * 0.5, 0, col, isFull ? 5.6 : 4.0, 0.46);
   addDynLight(mx, my, mz, col, isFull ? 11.0 : 7.5, 0.40);

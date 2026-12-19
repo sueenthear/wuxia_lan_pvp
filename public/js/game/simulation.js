@@ -407,6 +407,7 @@ function updateFighter(f, opp, dt) {
       } else if (f.qiTierChimed < 3 && isFull) {
         f.qiTierChimed = 3;
         sfx.playQiReady();
+        if (f.isPlayer) addCamImpact({ shake: 0.16, zoom: 0.24, fov: 1.8, freq: 58 });
         addShockwave(f.x, 1.2, f.z, [1.0, 0.92, 0.48], 0.3, 3.4, 0.32, 0, 0, true);
         addDynLight(f.x, 1.4, f.z, [1.0, 0.88, 0.42], 9.0, 0.32);
       }
@@ -585,7 +586,8 @@ function updateFighter(f, opp, dt) {
         f.z = vic.z + o.nz * 1.95;
         f.faceTarget(vic, 1.0, true);
         sfx.playExecutionBeat(1);
-        game.hitStop = 0.08; game.camShake = 0.45;
+        game.hitStop = 0.08;
+        addCamImpact({ shake: 0.54, zoom: -0.70, fov: -4.6, roll: 0.040, rollSign: 1, freq: 48 });
         addSlashRift(vic.x, 1.25, vic.z, f.yaw, 0.15, [1.0, 0.35, 0.22], 5.6, 0.65);
         addShockwave(vic.x, 1.2, vic.z, [1.0, 0.42, 0.22], 0.2, 4.5, 0.38, PI * 0.5, f.yaw, true);
         addDynLight(vic.x, 1.4, vic.z, [1.0, 0.3, 0.2], 10.0, 0.35);
@@ -595,7 +597,8 @@ function updateFighter(f, opp, dt) {
       if (f.stateT >= 0.80 && !f.execBeats[1]) {
         f.execBeats[1] = true;
         sfx.playExecutionBeat(2);
-        game.hitStop = 0.08; game.camShake = 0.5;
+        game.hitStop = 0.08;
+        addCamImpact({ shake: 0.62, zoom: -0.78, fov: -5.2, roll: 0.046, rollSign: -1, freq: 44 });
         addSlashRift(vic.x, 1.35, vic.z, f.yaw, -0.68, [1.0, 0.82, 0.42], 5.4, 0.62);
         addShockwave(vic.x, 1.2, vic.z, [1.0, 0.85, 0.4], 0.2, 4.8, 0.4, 0, 0, true);
         addDynLight(vic.x, 1.4, vic.z, [1.0, 0.78, 0.35], 10.0, 0.35);
@@ -605,7 +608,8 @@ function updateFighter(f, opp, dt) {
       if (f.stateT >= 1.24 && !f.execBeats[2]) {
         f.execBeats[2] = true;
         sfx.playExecutionBeat(3);
-        game.hitStop = 0.14; game.camShake = 0.78;
+        game.hitStop = 0.14;
+        addCamImpact({ shake: 0.92, zoom: 1.05, fov: 6.4, roll: 0.062, kickY: -0.75, freq: 30 });
         game.timeScale = 0.38; game.timeScaleRestore = 0.32;
         addSlashRift(vic.x, 1.15, vic.z, f.yaw, 1.57, [1.0, 0.24, 0.18], 6.4, 0.75);
         addShockwave(vic.x, 0.25, vic.z, [1.0, 0.32, 0.2], 0.3, 7.6, 0.58, 0, 0, true);
@@ -721,6 +725,7 @@ function updateSwordQis(dt) {
       if (Math.hypot(a.x - b.x, a.z - b.z) < (a.hitRadius + b.hitRadius) * 0.68) {
         const mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5;
         sfx.playQiDeflect();
+        addCamImpact({ shake: 0.52, zoom: 0.62, fov: 4.0, roll: 0.036, freq: 48 });
         addShockwave(mx, 1.2, mz, [1.0, 0.88, 0.55], 0.3, 5.2, 0.45, 0, 0, true);
         addDynLight(mx, 1.3, mz, [1.0, 0.85, 0.5], 9.0, 0.4);
         spawnParticles({ x: mx, y: 1.2, z: mz, count: 44, color: [1.0, 0.86, 0.48], minSpd: 4, maxSpd: 14, type: 1 });
@@ -789,7 +794,7 @@ function updateSwordQis(dt) {
             const penDmg = Math.round(q.dmg * COMBAT.QI_FULL_PARRY_PENETRATION);
             sfx.playImpact(true, false);
             game.hitStop = 0.13;
-            game.camShake = 0.48;
+            addCamImpact({ shake: 0.60, zoom: -0.72, fov: -4.6, roll: 0.044, freq: 48 });
             addShockwave(def.x, 1.2, def.z, [1.0, 0.78, 0.34], 0.28, 5.4, 0.44, PI * 0.5, def.yaw, true);
             addShockwave(def.x, 1.2, def.z, [0.58, 0.96, 1.0], 0.22, 4.0, 0.34, 0, 0, false);
             addDynLight(def.x, 1.3, def.z, [1.0, 0.76, 0.36], 10.0, 0.44);
@@ -803,7 +808,7 @@ function updateSwordQis(dt) {
             }
           } else {
             game.hitStop = 0.11;
-            game.camShake = 0.4;
+            addCamImpact({ shake: 0.48, zoom: -0.56, fov: -3.6, roll: 0.034, freq: 56 });
             addShockwave(def.x, 1.2, def.z, [0.58, 0.96, 1.0], 0.25, 4.8, 0.4, PI * 0.5, def.yaw, true);
             addDynLight(def.x, 1.3, def.z, [0.58, 0.96, 1.0], 9.0, 0.4);
             spawnParticles({ x: def.x, y: 1.25, z: def.z, count: 44, color: [0.65, 0.98, 1.0], minSpd: 4, maxSpd: 14, type: 1 });
@@ -825,7 +830,14 @@ function updateSwordQis(dt) {
         if (hitFeint) {
           const dmg = Math.round(q.dmg * COMBAT.HEAVY_VS_FEINT_MULT);
           sfx.playImpact(true, true);
-          game.hitStop = 0.11; game.camShake = 0.48 + q.chargeRatio * 0.14;
+          game.hitStop = 0.11;
+          addCamImpact({
+            shake: 0.58 + q.chargeRatio * 0.18,
+            zoom: -(0.72 + q.chargeRatio * 0.24),
+            fov: -(4.6 + q.chargeRatio * 1.5),
+            roll: 0.042 + q.chargeRatio * 0.012,
+            freq: 38
+          });
           addShockwave(def.x, 1.2, def.z, [1.0, 0.48, 0.2], 0.3, 5.0 + q.chargeRatio * 1.4, 0.42, PI * 0.5, q.yaw, true);
           addDynLight(def.x, 1.3, def.z, [1.0, 0.5, 0.2], 9.0 + q.chargeRatio * 3.0, 0.4);
           spawnParticles({ x: def.x, y: 1.25, z: def.z, count: 40 + Math.round(q.chargeRatio * 18), color: [1.0, 0.58, 0.24], minSpd: 4, maxSpd: 13, type: 1 });
@@ -837,7 +849,14 @@ function updateSwordQis(dt) {
         } else {
           // 3. Raw scaled Sword-Qi hit
           sfx.playImpact(true, q.tier === 3);
-          game.hitStop = 0.065 + q.chargeRatio * 0.04; game.camShake = 0.28 + q.chargeRatio * 0.16;
+          game.hitStop = 0.065 + q.chargeRatio * 0.04;
+          addCamImpact({
+            shake: 0.34 + q.chargeRatio * 0.22,
+            zoom: -(0.42 + q.chargeRatio * 0.34),
+            fov: -(2.6 + q.chargeRatio * 2.2),
+            roll: 0.024 + q.chargeRatio * 0.018,
+            freq: 44
+          });
           addShockwave(def.x, 1.2, def.z, q.color, 0.2, 3.4 + q.chargeRatio * 1.6, 0.34, PI * 0.5, q.yaw, q.tier === 3);
           spawnParticles({ x: def.x, y: 1.25, z: def.z, count: 28 + Math.round(q.chargeRatio * 16), color: q.color, minSpd: 3, maxSpd: 10 + q.chargeRatio * 3, type: 1 });
           const qiLabel = q.tier === 3 ? '满蓄剑气!' : (q.tier === 2 ? '蓄力剑气' : '剑气');
@@ -892,6 +911,7 @@ function updatePoisonDarts(dt) {
       }
       // Hit! Inflict movement-bleed poison (every 2.0m moved -> -10 HP, max 50!)
       sfx.playImpact(false, false);
+      addCamImpact({ shake: 0.16, zoom: -0.20, fov: -1.4, roll: 0.014, freq: 62 });
       cand.poisonLeft = COMBAT.SKILL_POISON_MAX_DMG;
       cand.poisonDist = 0;
       cand.poisonTimer = COMBAT.SKILL_POISON_DURATION;

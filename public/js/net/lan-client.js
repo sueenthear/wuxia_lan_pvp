@@ -337,6 +337,7 @@ const net = {
     camState.deathAnchor = null;
     camState.zoomDist = 6.2;
     camState.currentZoom = 6.2;
+    if (typeof resetCameraRig === 'function') resetCameraRig(true);
     setMouseLock(false);
     game.mode = 'playing';
     game.hitStop = 0;
@@ -373,6 +374,7 @@ const net = {
     this.active = false;
     this.holdingHeavyLocal = false;
     camState.deathAnchor = null;
+    if (typeof resetCameraRig === 'function') resetCameraRig(true);
     setMouseLock(false);
     sfx.stopChargeHum();
     game.mode = 'title';
@@ -466,6 +468,7 @@ const net = {
 
     // Replay authoritative SFX / VFX events!
     if (snap.ev) {
+      this._snapImpactHandled = false;
       for (const e of snap.ev) this.playEvent(e);
     }
   },
@@ -475,6 +478,28 @@ const net = {
       case 'sfx': {
         if (e.target && e.target !== this.role) return;
         if (typeof sfx[e.fn] === 'function') sfx[e.fn](...(e.args || []));
+        if (typeof addCamImpact === 'function') {
+          if (e.fn === 'playSpearSlam') {
+            this._snapImpactHandled = true;
+            addCamImpact({ shake: 0.82, zoom: 0.96, fov: 6.0, roll: 0.056, kickY: -0.95, freq: 30 });
+          } else if (e.fn === 'playStanceBreak') {
+            this._snapImpactHandled = true;
+            addCamImpact({ shake: 0.68, zoom: 0.88, fov: 5.4, roll: 0.048, kickY: -0.28, freq: 34 });
+          } else if (e.fn === 'playSwordQiRelease') {
+            addCamImpact({ shake: 0.22, zoom: 0.42, fov: 3.0, roll: 0.016, freq: 52 });
+          } else if (e.fn === 'playThrustDash' || e.fn === 'playWrapDash') {
+            addCamImpact({ shake: 0.24, zoom: 0.46, fov: 3.2, roll: 0.020, freq: 54 });
+          } else if (e.fn === 'playExecutionBeat') {
+            const beat = (e.args && e.args[0]) || 0;
+            this._snapImpactHandled = true;
+            if (beat === 0) addCamImpact({ shake: 0.36, zoom: -0.58, fov: -4.2, roll: 0.026, freq: 42 });
+            else if (beat === 1) addCamImpact({ shake: 0.54, zoom: -0.70, fov: -4.6, roll: 0.040, rollSign: 1, freq: 48 });
+            else if (beat === 2) addCamImpact({ shake: 0.62, zoom: -0.78, fov: -5.2, roll: 0.046, rollSign: -1, freq: 44 });
+            else if (beat >= 3) addCamImpact({ shake: 0.92, zoom: 1.05, fov: 6.4, roll: 0.062, kickY: -0.75, freq: 30 });
+          } else if (e.fn === 'playImpact' && e.args && !e.args[0] && !e.args[1]) {
+            addCamImpact({ shake: 0.14, zoom: -0.18, fov: -1.2, roll: 0.012, freq: 60 });
+          }
+        }
         break;
       }
       case 'shockwave':
@@ -501,7 +526,21 @@ const net = {
         addCalligraphy(e.main, e.sub, e.color, e.dramatic);
         break;
       case 'camShake':
-        game.camShake = Math.max(game.camShake, e.val);
+        if (typeof addCamImpact === 'function') {
+          if (!this._snapImpactHandled) {
+            const v = e.val || 0;
+            const pushOut = v >= 0.62;
+            addCamImpact({
+              shake: clamp(v * 1.22, 0.14, 1.0),
+              zoom: (pushOut ? 1 : -1) * clamp(v * 1.45, 0.22, 1.05),
+              fov: (pushOut ? 1 : -1) * clamp(v * 9.0, 1.5, 6.4),
+              roll: clamp(v * 0.085, 0.012, 0.06),
+              freq: v >= 0.55 ? 36 : 48
+            });
+          }
+        } else {
+          game.camShake = Math.max(game.camShake, e.val);
+        }
         break;
       case 'brokenBanner': {
         const isVictimMe = (e.victim === this.role);

@@ -213,5 +213,6 @@ window.__WUXIA__ = {
   aiBrain, swordQis, poisonDarts, waterRipples, COMBAT, ST, WEAPON, SKILLS, MAPS, net, camState,
   tutorial, TUTORIAL_STEPS, mobileControls,
   getMe, getOpp, getActiveTarget, getLivingEnemies,
-  toggleFullscreen, setMouseLock, toggleTargetLock, cycleLockedEnemy
+  toggleFullscreen, setMouseLock, toggleTargetLock, cycleLockedEnemy,
+  addCamImpact, resetCameraRig, updateCamera
 };

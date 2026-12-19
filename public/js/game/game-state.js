@@ -14,7 +14,52 @@ const camState = {
   currentZoom: 6.2,        // Smoothly lerped camera distance
   lockedEnemyIdx: 0,       // Active locked enemy index (for 1v3 三英战吕布)
   sensitivity: 0.0026,
-  deathAnchor: null        // Frozen overhead camera anchor on death / match end
+  deathAnchor: null,       // Frozen overhead camera anchor on death / match end
+  // Orbital lock-on & pass-through delayed-follow rig
+  lockYaw: 0,
+  lockYawInit: false,
+  anchorX: 0,
+  anchorZ: 0,
+  anchorInit: false,
+  execBaseYaw: null,
+  execStartTimer: 1.65,
+  prevDuelYaw: null,
+  swapCushionTimer: 0,
+  swapOrbitDir: 1,
+  showcase: {
+    isActive: false,
+    activeKey: null,
+    style: '',
+    holdYaw: 0,
+    sideSign: 1,
+    sideOffset: 0,
+    extraDist: 0,
+    extraHeight: 0,
+    lookLiftY: 0,
+    pivotWeight: 0,
+    posRate: 7.5,
+    yawRate: 0.25,
+    fovBoost: 0,
+    lingerTimer: 0,
+    catchupTimer: 0,
+    catchupDur: 0.68,
+    orbitDir: 1
+  },
+  // Layered trauma shake + damped-spring distance/FOV/roll oscillation (打击感核心)
+  juice: {
+    trauma: 0,
+    phase: 0,
+    freq: 46,
+    zoomOffset: 0,
+    zoomVel: 0,
+    fovOffset: 0,
+    fovVel: 0,
+    rollOffset: 0,
+    rollVel: 0,
+    kickX: 0, kickY: 0, kickZ: 0,
+    kickVx: 0, kickVy: 0, kickVz: 0,
+    lastLegacyShake: 0
+  }
 };
 
 const MODE_DESCS = {
@@ -170,6 +215,7 @@ const game = {
     camState.targetLocked = true;
     camState.lockedEnemyIdx = 0;
     camState.deathAnchor = null;
+    if (typeof resetCameraRig === 'function') resetCameraRig(false);
     setMouseLock(false);
 
     player.setSkill(this.selectedSkill);
@@ -341,6 +387,7 @@ const game = {
     this.timeScale = 1.0;
     this.camExecTimer = 0;
     camState.deathAnchor = null;
+    if (typeof resetCameraRig === 'function') resetCameraRig(true);
     document.getElementById('pauseOverlay').classList.add('hidden');
     document.getElementById('resultOverlay').classList.add('hidden');
     document.getElementById('hud').classList.remove('visible');

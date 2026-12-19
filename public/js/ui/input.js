@@ -51,6 +51,7 @@ function toggleTargetLock() {
   } else {
     // Re-lock onto living enemy closest to camera forward ray!
     camState.targetLocked = true;
+    if (typeof syncLockYawFromCurrentView === 'function') syncLockYawFromCurrentView();
     if (!net.active && enemies.length > 1) {
       const alive = getLivingEnemies();
       if (alive.length) {
@@ -79,6 +80,13 @@ function cycleLockedEnemy() {
   const pos = alive.indexOf(cur);
   const next = alive[(pos + 1) % alive.length];
   camState.lockedEnemyIdx = enemies.indexOf(next);
+  if (camState.showcase) {
+    camState.showcase.isActive = false;
+    camState.showcase.activeKey = null;
+    camState.showcase.lingerTimer = 0;
+    camState.showcase.catchupTimer = 0.45;
+    camState.showcase.catchupDur = 0.45;
+  }
   updateCamModeHUD();
 }
 

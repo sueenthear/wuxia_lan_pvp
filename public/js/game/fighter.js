@@ -463,6 +463,13 @@ class Fighter {
 
     const col = isFull ? [1.0, 0.84, 0.34] : [1.0, 0.54, 0.26];
     sfx.playThrustDash();
+    addCamImpact({
+      shake: isFull ? 0.28 : 0.18,
+      zoom: isFull ? 0.62 : 0.38,
+      fov: isFull ? 4.4 : 2.8,
+      roll: isFull ? 0.024 : 0.014,
+      freq: 54
+    });
     if (isInstant) {
       addCalligraphy('瞬发 · 满蓄贯穿！', '滑步变招 · 惊魂枪龙破长空', '#ffd96b', false);
       addShockwave(this.x, 1.15, this.z, [1.0, 0.86, 0.36], 0.28, 3.6, 0.30, PI * 0.5, this.yaw, true);
@@ -600,6 +607,14 @@ class Fighter {
     this.moveLungeT = isSpear ? hitT : 0.24 * m;
     this.invuln = (isSpear ? 0.58 : 0.52) + Math.max(0, hitT - 0.22);
     sfx.playThrustDash();
+    addCamImpact({
+      shake: isSpear ? 0.28 : 0.24,
+      zoom: isSpear ? 0.52 : 0.44,
+      fov: isSpear ? 3.8 : 3.4,
+      roll: 0.020,
+      kickY: isSpear ? 0.34 : 0,
+      freq: 52
+    });
     if (isSpear) {
       addCalligraphy('惊魂坠月砸！', '格挡剑气 · 腾空跃起裂地重砸', '#ffba6b', false);
     } else {
@@ -718,6 +733,7 @@ class Fighter {
     opp.setState(ST.EXEC_VICTIM, 1.68);
     this.invuln = 1.75;
     sfx.playExecutionBeat(0);
+    addCamImpact({ shake: 0.36, zoom: -0.58, fov: -4.2, roll: 0.026, freq: 42 });
     addCalligraphy(this.execLethal ? '绝 杀 · 破 击' : '破 击', '定力已碎 · 一剑封喉', '#ff6b52', true);
     addDynLight(opp.x, 1.4, opp.z, [1.0, 0.3, 0.2], 8.0, 0.5);
     addShockwave(opp.x, 0.9, opp.z, [1.0, 0.32, 0.24], 0.4, 5.2, 0.45, PI * 0.5, 0, true);
@@ -735,6 +751,7 @@ class Fighter {
     if (this.stanceBroken || this.state === ST.DEAD || this.isVoidPhased()) return false;
     this.stance = Math.max(0, this.stance - amount);
     sfx.playStanceCrack();
+    addCamImpact({ shake: 0.18, zoom: -0.22, fov: -1.4, freq: 58 });
     addFloatingText(this.x, 2.35, this.z, '-1 定力', '#ffd26a', 1.05);
     spawnParticles({
       x: this.x, y: 1.45, z: this.z, count: 16,
@@ -750,7 +767,7 @@ class Fighter {
       this.setState(ST.BROKEN_KNEEL, COMBAT.KNEEL_DURATION);
       sfx.playStanceBreak();
       game.hitStop = Math.max(game.hitStop, 0.14);
-      game.camShake = Math.max(game.camShake, 0.55);
+      addCamImpact({ shake: 0.68, zoom: 0.88, fov: 5.4, roll: 0.048, kickY: -0.28, freq: 34 });
       addShockwave(this.x, 1.1, this.z, [1.0, 0.25, 0.22], 0.3, 6.2, 0.55, 0, 0, true);
       addShockwave(this.x, 1.2, this.z, [1.0, 0.82, 0.38], 0.2, 4.4, 0.45, PI * 0.5, this.yaw, false);
       addDynLight(this.x, 1.5, this.z, [1.0, 0.25, 0.2], 9.0, 0.55);
@@ -803,6 +820,7 @@ class Fighter {
       this.chargeTime = 0;
       this.qiTierChimed = 0;
       this.setState(ST.HITSTUN, 0.44);
+      addCamImpact({ shake: 0.26, zoom: 0.34, fov: 2.2, roll: 0.022, freq: 56 });
       addFloatingText(this.x, 2.42, this.z, '打断蓄力!', '#ff8a65', 1.12);
       addShockwave(this.x, 1.2, this.z, [1.0, 0.48, 0.26], 0.2, 2.6, 0.26, 0, 0, false);
       spawnParticles({ x: this.x, y: 1.25, z: this.z, count: 18, color: [1.0, 0.62, 0.3], minSpd: 2.5, maxSpd: 8, type: 1 });

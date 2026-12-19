@@ -37,11 +37,20 @@ function renderOverlay2D() {
   fx2d.fillStyle = vg;
   fx2d.fillRect(0, 0, w, h);
 
-  // 2. Radial Speed-Lines during 突刺 / 绕背 / 疾影虚刺 / 破击
-  if (me.state === ST.THRUST || me.state === ST.FEINT_WRAP || (me.state === ST.FEINT && me.isDashFeint && me.stateT < me.moveLungeT) || game.camExecTimer > 0) {
+  // 2. Radial Speed-Lines during 突刺 / 绕背 / 惊魂贯穿 / 枪招架穿身 / 疾影虚刺 / 破击
+  const isSpearPierceDash = (me.state === ST.SPEAR_PIERCE && me.stateT >= (me.pierceStartT || 0.12) && me.stateT <= (me.pierceDashEndT || 0.42));
+  const isSpearParryDash = (me.state === ST.PARRY_READY && me.weapon === WEAPON.SPEAR && me.stateT <= 0.24);
+  if (
+    me.state === ST.THRUST || me.state === ST.FEINT_WRAP || isSpearPierceDash || isSpearParryDash ||
+    (me.state === ST.FEINT && me.isDashFeint && me.stateT < me.moveLungeT) || game.camExecTimer > 0
+  ) {
     fx2d.save();
     fx2d.translate(w * 0.5, h * 0.5);
-    fx2d.strokeStyle = game.camExecTimer > 0 ? 'rgba(255, 110, 80, 0.22)' : 'rgba(130, 245, 255, 0.24)';
+    fx2d.strokeStyle = game.camExecTimer > 0
+      ? 'rgba(255, 110, 80, 0.22)'
+      : ((isSpearPierceDash || isSpearParryDash || (me.weapon === WEAPON.SPEAR && (me.state === ST.FEINT_WRAP || me.state === ST.THRUST)))
+        ? 'rgba(255, 190, 96, 0.26)'
+        : 'rgba(130, 245, 255, 0.24)');
     fx2d.lineWidth = 2 * dpr;
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * TAU + game.time * 2.5;
