@@ -2,7 +2,15 @@
 
 /**
  * 电影级动态过肩锁定视角 & 360° 动作自由视角 + 穿行延迟跟随展示 + 立体抖动与远近震荡打击感系统
+ * 针对桌面端与手机端（MOBA 虚拟按键安全区、宽屏矮高比与触控惯性）分别做视角轨迹适配
  */
+
+function isMobileCamera() {
+  if (typeof mobileControls !== 'undefined' && mobileControls.enabled) return true;
+  const w = (typeof window !== 'undefined' && window.innerWidth) || glCanvas.width || 1280;
+  const h = (typeof window !== 'undefined' && window.innerHeight) || glCanvas.height || 720;
+  return (h <= 520 && w / Math.max(1, h) >= 1.75);
+}
 
 function resetCameraRig(clearAll = true) {
   camState.lockYawInit = false;
@@ -12,6 +20,10 @@ function resetCameraRig(clearAll = true) {
   camState.prevDuelYaw = null;
   camState.swapCushionTimer = 0;
   camState.swapOrbitDir = 1;
+  camState.freeYawVel = 0;
+  camState.freePitchVel = 0;
+  camState.manualYawBias = 0;
+  camState.manualYawBiasHold = 0;
 
   const sc = camState.showcase;
   sc.isActive = false;
@@ -23,12 +35,12 @@ function resetCameraRig(clearAll = true) {
   sc.extraHeight = 0;
   sc.lookLiftY = 0;
   sc.pivotWeight = 0;
-  sc.posRate = 7.5;
+  sc.posRate = 8.5;
   sc.yawRate = 0.25;
   sc.fovBoost = 0;
   sc.lingerTimer = 0;
   sc.catchupTimer = 0;
-  sc.catchupDur = 0.68;
+  sc.catchupDur = 0.36;
   sc.orbitDir = 1;
 
   if (clearAll) {
@@ -50,24 +62,24 @@ function syncLockYawFromCurrentView() {
   if (Math.hypot(vx, vz) > 0.08) {
     camState.lockYaw = Math.atan2(vx, vz);
     camState.lockYawInit = true;
+    camState.manualYawBias = 0;
+    camState.manualYawBiasHold = 0;
   }
 }
 
 /**
  * 触发立体镜头打击反馈：非线性多层抖动 + 阻尼弹簧远近震荡 + FOV 张力脉冲 + 微倾角 + 方向性冲击
- * @param {object} opts
- *  - shake: 0..1.35 抖动能量 (trauma)
- *  - zoom: 远近震荡冲击量 (米；<0 命中瞬间内吸回弹，>0 气浪震开回拉)
- *  - fov: 视野张力震荡量 (度；<0 聚焦收紧回弹，>0 爆裂外扩回弹)
- *  - roll: 微幅倾斜脉冲 (弧度，自动双向阻尼回正)
- *  - rollSign: 可选倾斜方向 (+1 / -1)
- *  - freq: 主震频率 (默认 48Hz；重砸可偏低频 32Hz，轻击偏高频 62Hz)
- *  - kickX / kickY / kickZ: 世界空间方向冲击 (如跃砸 kickY < 0 下坠震地)
  */
 function addCamImpact(opts = {}) {
   if (!camState || !camState.juice) return;
   const j = camState.juice;
-  const shake = opts.shake || 0;
+  const mobile = isMobileCamera();
+  // 手机小屏近距手持观感：略微收敛横抖与倾角，保留干脆利落的远近震荡，防止头晕或遮挡招式提示
+  const shakeScale = mobile ? 0.72 : 1.0;
+  const zoomScale = mobile ? 0.84 : 1.0;
+  const rollScale = mobile ? 0.65 : 1.0;
+
+  const shake = (opts.shake || 0) * shakeScale;
   if (shake > 0) {
     j.trauma = clamp(Math.max(j.trauma, shake) + Math.min(j.trauma, shake) * 0.22, 0, 1.35);
     game.camShake = Math.max(game.camShake, shake * 0.8);
@@ -77,24 +89,23 @@ function addCamImpact(opts = {}) {
     j.freq = lerp(j.freq, opts.freq, 0.65);
   }
   if (opts.zoom) {
-    const z = clamp(opts.zoom, -1.35, 1.35);
-    // 即时偏移 + 欠阻尼弹簧速度脉冲：命中当帧即有明确体感，随后完成 1.5~2 次干脆回弹
+    const z = clamp(opts.zoom * zoomScale, -1.35, 1.35);
     j.zoomOffset = clamp(j.zoomOffset + z * 0.30, -1.45, 1.55);
     j.zoomVel = clamp(j.zoomVel + z * 11.2, -22, 22);
   }
   if (opts.fov) {
-    const fv = clamp(opts.fov, -8.5, 8.5);
+    const fv = clamp(opts.fov * zoomScale, -8.5, 8.5);
     j.fovOffset = clamp(j.fovOffset + fv * 0.28, -9.0, 9.5);
     j.fovVel = clamp(j.fovVel + fv * 10.6, -135, 135);
   }
   if (opts.roll) {
     const sign = opts.rollSign || (Math.random() < 0.5 ? 1 : -1);
-    const r = clamp(Math.abs(opts.roll), 0, 0.085) * sign;
+    const r = clamp(Math.abs(opts.roll) * rollScale, 0, 0.085) * sign;
     j.rollVel = clamp(j.rollVel + r * 14.5, -2.4, 2.4);
   }
-  if (opts.kickX) j.kickVx = clamp(j.kickVx + opts.kickX * 9.5, -14, 14);
-  if (opts.kickY) j.kickVy = clamp(j.kickVy + opts.kickY * 11.0, -16, 16);
-  if (opts.kickZ) j.kickVz = clamp(j.kickVz + opts.kickZ * 9.5, -14, 14);
+  if (opts.kickX) j.kickVx = clamp(j.kickVx + opts.kickX * 9.5 * shakeScale, -14, 14);
+  if (opts.kickY) j.kickVy = clamp(j.kickVy + opts.kickY * 11.0 * shakeScale, -16, 16);
+  if (opts.kickZ) j.kickVz = clamp(j.kickVz + opts.kickZ * 9.5 * shakeScale, -14, 14);
 }
 
 function stepDampedSpring(pos, vel, stiffness, damping, dt) {
@@ -115,9 +126,10 @@ function stepDampedSpring(pos, vel, stiffness, damping, dt) {
 function stepCameraJuice(dt, freezeFrame) {
   const j = camState.juice;
 
-  // 兼容直接写入 game.camShake 的旧路径（如联机快照或自定义触发）
+  // 兼容直接写入 game.camShake 的旧路径
   if (game.camShake > j.lastLegacyShake + 0.015) {
-    const delta = game.camShake;
+    const mobile = isMobileCamera();
+    const delta = game.camShake * (mobile ? 0.76 : 1.0);
     j.trauma = clamp(Math.max(j.trauma, delta * 1.12), 0, 1.35);
     const dir = delta >= 0.58 ? 1 : -1;
     const zAmp = clamp(delta * 1.15, 0.14, 0.92) * dir;
@@ -136,7 +148,7 @@ function stepCameraJuice(dt, freezeFrame) {
   j.lastLegacyShake = game.camShake;
 
   // 顿帧 (hitStop) 期间保持高频蓄势微震，结束后瞬间释放全部弹性回弹
-  const traumaDecayRate = freezeFrame ? 0.55 : (1.75 + j.trauma * 1.15);
+  const traumaDecayRate = freezeFrame ? 0.55 : (1.85 + j.trauma * 1.2);
   j.trauma = Math.max(0, j.trauma - dt * traumaDecayRate);
   j.phase += dt * j.freq * (freezeFrame ? 1.25 : 1.0);
   j.freq = lerp(j.freq, 46, Math.min(1, dt * 4.0));
@@ -156,9 +168,9 @@ function stepCameraJuice(dt, freezeFrame) {
 }
 
 /**
- * 识别当前是否存在会与敌人交换方位或高速穿行的招式（涵盖己方与锁定敌方、单机与联机）
+ * 识别当前是否存在会与敌人交换方位或高速穿行的招式（自动区分桌面端与手机端运动轨迹参数）
  */
-function detectPassThroughMove(me, op) {
+function detectPassThroughMove(me, op, mobile) {
   const pair = [
     { f: me, other: op, tag: 'me', isMe: true },
     { f: op, other: me, tag: 'op', isMe: false }
@@ -169,129 +181,129 @@ function detectPassThroughMove(me, op) {
     const isSpear = f.weapon === WEAPON.SPEAR;
     const jumpY = (f.pose && f.pose.jumpY) || 0;
 
-    // 1. 惊魂枪破招架 · 凌空翻身越顶 + 落地翻身重刺（全程连贯保持侧翼展示视角）
+    // 1. 惊魂枪破招架 · 凌空翻身越顶 + 落地翻身重刺（手机端略抬俯角、收敛侧摆、紧凑回镜）
     if (
       (f.state === ST.FEINT_WRAP && f.wrapStyle === 'vault') ||
-      (f.state === ST.SPEAR_VAULT_STAB && f.stateT < (f.moveHitT || 0.16) + 0.18)
+      (f.state === ST.SPEAR_VAULT_STAB && f.stateT < (f.moveHitT || 0.16) + (mobile ? 0.10 : 0.13))
     ) {
       return {
         key: `vault:${item.tag}`,
         style: 'spear_vault',
-        sideOffset: 0.58,
-        extraDist: 1.48,
-        extraHeight: 0.52 + jumpY * 0.24,
-        lookLiftY: jumpY * 0.48,
-        pivotWeight: 0.50,
-        posRate: 2.7,
+        sideOffset: mobile ? 0.42 : 0.56,
+        extraDist: mobile ? 1.25 : 1.45,
+        extraHeight: (mobile ? 0.92 : 0.52) + jumpY * (mobile ? 0.28 : 0.24),
+        lookLiftY: jumpY * (mobile ? 0.42 : 0.48),
+        pivotWeight: mobile ? 0.46 : 0.50,
+        posRate: mobile ? 4.4 : 3.2,
         yawRate: 0.18,
-        fovBoost: f.state === ST.FEINT_WRAP ? 4.2 : 1.5,
-        lingerDur: 0.32,
-        catchupDur: 0.72
+        fovBoost: f.state === ST.FEINT_WRAP ? (mobile ? 3.2 : 4.2) : 1.2,
+        lingerDur: mobile ? 0.07 : 0.12,
+        catchupDur: mobile ? 0.30 : 0.38
       };
     }
 
-    // 2. 流云剑破招架 · 鬼步绕背 + 第一刀撩剑起手（锁定视角展示弧线残影，绝不180°猛甩）
+    // 2. 流云剑破招架 · 鬼步绕背 + 第一刀撩剑起手
     if (
       (f.state === ST.FEINT_WRAP && f.wrapStyle !== 'vault') ||
-      (f.state === ST.FEINT_C1 && f.stateT < (f.moveHitT || 0.11) + 0.12)
+      (f.state === ST.FEINT_C1 && f.stateT < (f.moveHitT || 0.11) + (mobile ? 0.06 : 0.08))
     ) {
       return {
         key: `wrap:${item.tag}`,
         style: 'sword_wrap',
-        sideOffset: 0.42,
-        extraDist: 1.08,
-        extraHeight: 0.34,
-        lookLiftY: 0.10,
-        pivotWeight: 0.48,
-        posRate: 2.8,
+        sideOffset: mobile ? 0.30 : 0.42,
+        extraDist: mobile ? 0.90 : 1.08,
+        extraHeight: mobile ? 0.62 : 0.34,
+        lookLiftY: mobile ? 0.04 : 0.10,
+        pivotWeight: mobile ? 0.44 : 0.48,
+        posRate: mobile ? 4.6 : 3.3,
         yawRate: 0.15,
-        fovBoost: f.state === ST.FEINT_WRAP ? 5.2 : 1.8,
-        lingerDur: 0.26,
-        catchupDur: 0.68
+        fovBoost: f.state === ST.FEINT_WRAP ? (mobile ? 3.6 : 5.0) : 1.4,
+        lingerDur: mobile ? 0.06 : 0.10,
+        catchupDur: mobile ? 0.28 : 0.36
       };
     }
 
-    // 3. 惊魂枪招架成功 · 穿身卸力绕至敌后（单机以 parryPassDur 判定，联机以枪 PARRY_READY 前 0.28s 判定）
+    // 3. 惊魂枪招架成功 · 穿身卸力绕至敌后
     const spearParryPassing = (
       f.state === ST.PARRY_READY &&
       isSpear &&
-      (f.parryPassDur > 0 ? f.stateT <= f.parryPassDur + 0.08 : f.stateT <= 0.30)
+      (f.parryPassDur > 0 ? f.stateT <= f.parryPassDur + 0.04 : f.stateT <= 0.26)
     );
     if (spearParryPassing) {
       return {
         key: `parry_pass:${item.tag}`,
         style: 'spear_parry_pass',
-        sideOffset: 0.40,
-        extraDist: 1.08,
-        extraHeight: 0.32,
-        lookLiftY: 0.08,
-        pivotWeight: 0.48,
-        posRate: 2.6,
+        sideOffset: mobile ? 0.28 : 0.38,
+        extraDist: mobile ? 0.90 : 1.05,
+        extraHeight: mobile ? 0.60 : 0.32,
+        lookLiftY: mobile ? 0.04 : 0.08,
+        pivotWeight: mobile ? 0.44 : 0.48,
+        posRate: mobile ? 4.5 : 3.1,
         yawRate: 0.14,
-        fovBoost: 3.4,
-        lingerDur: 0.34,
-        catchupDur: 0.68
+        fovBoost: mobile ? 2.4 : 3.2,
+        lingerDur: mobile ? 0.08 : 0.14,
+        catchupDur: mobile ? 0.28 : 0.36
       };
     }
 
-    // 4. 惊魂枪 · 蓄力贯穿 / 滑步瞬发满蓄贯穿（高速穿人延迟拖拽镜头，完整展示贯虹拖尾）
+    // 4. 惊魂枪 · 蓄力贯穿 / 滑步瞬发满蓄贯穿（手机端收紧延迟距离防止小屏角色缩太远）
     if (f.state === ST.SPEAR_PIERCE) {
       const sT = f.pierceStartT || 0.12;
       const eT = f.pierceDashEndT || (sT + 0.28);
-      if (f.stateT >= sT && f.stateT <= eT + 0.05) {
+      if (f.stateT >= sT && f.stateT <= eT + 0.03) {
         return {
           key: `pierce:${item.tag}`,
           style: 'spear_pierce',
-          sideOffset: 0.35,
-          extraDist: f.pierceIsFull ? 1.42 : 1.12,
-          extraHeight: 0.32,
-          lookLiftY: 0.08,
-          pivotWeight: item.isMe ? 0.38 : 0.48,
-          posRate: 1.95, // 明显延迟跟随：角色先破空穿行而出，镜头滞后弹性追随
+          sideOffset: mobile ? 0.26 : 0.35,
+          extraDist: f.pierceIsFull ? (mobile ? 1.15 : 1.40) : (mobile ? 0.92 : 1.10),
+          extraHeight: mobile ? 0.65 : 0.32,
+          lookLiftY: mobile ? 0.04 : 0.08,
+          pivotWeight: item.isMe ? (mobile ? 0.34 : 0.38) : 0.46,
+          posRate: mobile ? 3.5 : 2.3, // 手机端保持清晰延迟感的同时不让角色跑出舒适视野
           yawRate: 0.10,
-          fovBoost: f.pierceIsFull ? 7.2 : 4.8,
-          lingerDur: 0.34,
-          catchupDur: 0.74
+          fovBoost: f.pierceIsFull ? (mobile ? 5.2 : 7.0) : (mobile ? 3.6 : 4.6),
+          lingerDur: mobile ? 0.08 : 0.14,
+          catchupDur: mobile ? 0.32 : 0.40
         };
       }
     }
 
-    // 5. 惊魂枪格挡剑气 · 惊魂坠月砸（高空 4.4m 腾跃仰视展示 + 稳定落点不打转）
-    if (f.state === ST.THRUST && isSpear && f.stateT <= (f.moveHitT || 0.42) + 0.10) {
+    // 5. 惊魂枪格挡剑气 · 惊魂坠月砸（高空 4.4m 腾跃仰视展示，手机端兼顾矮宽屏不顶血条）
+    if (f.state === ST.THRUST && isSpear && f.stateT <= (f.moveHitT || 0.42) + 0.06) {
       return {
         key: `spear_slam:${item.tag}`,
         style: 'spear_slam',
-        sideOffset: 0.36,
-        extraDist: 1.32,
-        extraHeight: 0.45 + jumpY * 0.28,
-        lookLiftY: jumpY * 0.50,
+        sideOffset: mobile ? 0.26 : 0.36,
+        extraDist: mobile ? 1.35 : 1.32,
+        extraHeight: (mobile ? 0.85 : 0.45) + jumpY * (mobile ? 0.32 : 0.28),
+        lookLiftY: jumpY * (mobile ? 0.44 : 0.50),
         pivotWeight: 0.46,
-        posRate: 3.1,
+        posRate: mobile ? 4.8 : 3.6,
         yawRate: 0.32,
-        fovBoost: 5.2,
-        lingerDur: 0.26,
-        catchupDur: 0.60
+        fovBoost: mobile ? 4.2 : 5.2,
+        lingerDur: mobile ? 0.06 : 0.10,
+        catchupDur: mobile ? 0.26 : 0.34
       };
     }
 
-    // 6. 流云剑惊鸿突刺 / E 秘技破气斩闪击追身（短程高速穿插延迟滞后感）
+    // 6. 流云剑惊鸿突刺 / E 秘技破气斩闪击追身
     if (
-      (f.state === ST.THRUST && !isSpear && f.stateT <= (f.moveLungeT || 0.24) + 0.06) ||
-      (f.state === ST.SKILL_CAST && f.skillKind === 'qi_break' && f.stateT <= (f.moveLungeT || 0.16) + 0.08)
+      (f.state === ST.THRUST && !isSpear && f.stateT <= (f.moveLungeT || 0.24) + 0.04) ||
+      (f.state === ST.SKILL_CAST && f.skillKind === 'qi_break' && f.stateT <= (f.moveLungeT || 0.16) + 0.05)
     ) {
       return {
         key: `thrust:${item.tag}:${f.state}`,
         style: 'dash_thrust',
-        sideOffset: 0.20,
-        extraDist: 0.68,
-        extraHeight: 0.18,
+        sideOffset: mobile ? 0.14 : 0.20,
+        extraDist: mobile ? 0.55 : 0.68,
+        extraHeight: mobile ? 0.40 : 0.18,
         lookLiftY: 0.04,
         pivotWeight: 0.34,
-        posRate: 3.1,
+        posRate: mobile ? 5.0 : 3.8,
         yawRate: 0.45,
-        fovBoost: 5.8,
-        lingerDur: 0.18,
-        catchupDur: 0.52
+        fovBoost: mobile ? 4.2 : 5.6,
+        lingerDur: mobile ? 0.05 : 0.08,
+        catchupDur: mobile ? 0.24 : 0.30
       };
     }
   }
@@ -299,18 +311,48 @@ function detectPassThroughMove(me, op) {
 }
 
 function updateCamera(dt) {
-  let targetPos, targetLook, targetFov = 50;
+  const aspect = glCanvas.width / Math.max(1, glCanvas.height);
+  const mobile = isMobileCamera();
+  const isPortrait = aspect < 1.05;
+
+  let targetPos, targetLook, targetFov = mobile ? 54 : 50;
   let isDeathOverhead = false;
   let customPosRate = null;
   let customLookRate = null;
 
-  camState.currentZoom = lerp(camState.currentZoom, camState.zoomDist, Math.min(1, dt * 10));
+  camState.currentZoom = lerp(camState.currentZoom, camState.zoomDist, Math.min(1, dt * 11));
   const zoomScale = camState.currentZoom / 6.2;
   const localMe = getMe();
   const meDead = (localMe && localMe.state === ST.DEAD);
   const freezeFrame = (game.hitStop > 0);
 
   stepCameraJuice(dt, freezeFrame);
+
+  // 触屏自由视角惯性滑行（松手后丝滑减速停止，彻底消除手机触控生硬顿挫感）
+  if (!camState.targetLocked && game.mode === 'playing' && !meDead) {
+    if (Math.abs(camState.freeYawVel) > 0.002 || Math.abs(camState.freePitchVel) > 0.002) {
+      camState.freeYaw = normAngle(camState.freeYaw + camState.freeYawVel * dt);
+      camState.freePitch = clamp(camState.freePitch + camState.freePitchVel * dt, -0.16, 0.94);
+      const decay = Math.exp(-9.2 * dt);
+      camState.freeYawVel *= decay;
+      camState.freePitchVel *= decay;
+    } else {
+      camState.freeYawVel = 0;
+      camState.freePitchVel = 0;
+    }
+  } else {
+    camState.freeYawVel = 0;
+    camState.freePitchVel = 0;
+  }
+
+  // 锁定模式下手机滑屏微调偏移：松手停留片刻后平滑归零
+  if (camState.manualYawBiasHold > 0) {
+    camState.manualYawBiasHold = Math.max(0, camState.manualYawBiasHold - dt);
+  } else if (Math.abs(camState.manualYawBias) > 0.002) {
+    camState.manualYawBias *= Math.exp(-5.5 * dt);
+  } else {
+    camState.manualYawBias = 0;
+  }
 
   if (game.mode === 'title') {
     camState.deathAnchor = null;
@@ -365,44 +407,44 @@ function updateCamera(dt) {
     }
     game.camExecTimer -= dt;
     const t = 1.0 - clamp(game.camExecTimer / Math.max(0.1, camState.execStartTimer), 0, 1);
-    // 开场顺势转向侧翼 -> 一闪穿身 (t≈0.22..0.42) 稳镜延迟展示 -> 二三段丝滑外弧环绕升起
     const sweep = t < 0.22
       ? smoothstep(t / 0.22) * 0.85
       : (t < 0.44
         ? 0.85 + (t - 0.22) * 0.55
         : 0.971 + smoothstep((t - 0.44) / 0.56) * 1.45);
     const baseAng = camState.execBaseYaw + sweep;
-    const dist = t < 0.22
+    const mobExecDist = mobile ? 0.65 : 0;
+    const dist = (t < 0.22
       ? lerp(4.75, 4.15, smoothstep(t / 0.22))
       : (t < 0.52
         ? lerp(4.15, 5.15, smoothstep((t - 0.22) / 0.30))
-        : lerp(5.15, 4.55, smoothstep((t - 0.52) / 0.48)));
-    const elev = 1.85 + Math.sin(t * PI) * 0.95;
+        : lerp(5.15, 4.55, smoothstep((t - 0.52) / 0.48)))) + mobExecDist;
+    const elev = (mobile ? 2.25 : 1.85) + Math.sin(t * PI) * 0.95;
     targetPos = [e.x + Math.sin(baseAng) * dist, elev, e.z + Math.cos(baseAng) * dist];
     const cr = Math.hypot(targetPos[0], targetPos[2]);
     if (cr > 21.0) { targetPos[0] *= 21.0 / cr; targetPos[2] *= 21.0 / cr; }
     targetLook = [
       lerp(e.x, a.x, 0.25),
-      1.22 + ((a.pose && a.pose.jumpY) || 0) * 0.24,
+      (mobile ? 1.10 : 1.22) + ((a.pose && a.pose.jumpY) || 0) * 0.24,
       lerp(e.z, a.z, 0.25)
     ];
-    targetFov = t < 0.22 ? 41 : (t < 0.50 ? 45 : 42);
-    customPosRate = 5.8;
-    customLookRate = 8.5;
+    targetFov = (t < 0.22 ? 41 : (t < 0.50 ? 45 : 42)) + (mobile ? 4 : 0);
+    customPosRate = 6.2;
+    customLookRate = 9.0;
 
-    // 处决结束瞬间衔接当前相机方位角，切回战斗无缝丝滑
+    // 处决结束瞬间衔接当前相机方位角并快速回镜
     if (game.camExecTimer <= 0) {
       camState.execBaseYaw = null;
       syncLockYawFromCurrentView();
-      camState.showcase.catchupTimer = 0.55;
-      camState.showcase.catchupDur = 0.55;
+      camState.showcase.catchupTimer = mobile ? 0.28 : 0.34;
+      camState.showcase.catchupDur = mobile ? 0.28 : 0.34;
     }
   } else if (!camState.targetLocked) {
-    // 自由 360° 动作视角（穿行时保留柔顺滞后跟随感与空中仰视）
+    // 自由 360° 动作视角（手机端抬升俯角并优化宽屏视野，穿行后迅速回稳）
     camState.execBaseYaw = null;
     const me = getMe();
     const fy = camState.freeYaw;
-    const fp = camState.freePitch;
+    const fp = clamp(camState.freePitch + (mobile ? 0.08 : 0), -0.16, 0.98);
     const cfx = Math.sin(fy), cfz = Math.cos(fy);
     const crx = -cfz, crz = cfx;
     const jumpY = (me.pose && me.pose.jumpY) || 0;
@@ -410,13 +452,14 @@ function updateCamera(dt) {
     const isPassMove = (
       me.state === ST.FEINT_WRAP ||
       (me.state === ST.SPEAR_PIERCE && me.stateT >= (me.pierceStartT || 0.12) && me.stateT <= (me.pierceDashEndT || 0.42)) ||
-      (me.state === ST.PARRY_READY && me.weapon === WEAPON.SPEAR && me.stateT <= 0.26)
+      (me.state === ST.PARRY_READY && me.weapon === WEAPON.SPEAR && me.stateT <= 0.24)
     );
-    const extraFreeDist = isPassMove ? 0.95 : (me.state === ST.THRUST ? 0.65 : 0);
+    const portraitExtra = isPortrait ? clamp((1.05 - aspect) * 4.2, 0, 2.0) : 0;
+    const extraFreeDist = (isPassMove ? (mobile ? 0.72 : 0.92) : (me.state === ST.THRUST ? 0.58 : 0)) + (mobile ? 0.55 : 0) + portraitExtra;
     const effZoom = camState.currentZoom + extraFreeDist;
     const horiz = Math.cos(fp) * effZoom;
-    const camY = Math.max(0.58, me.y + 1.55 + jumpY * 0.30 + Math.sin(fp) * effZoom);
-    const sideOff = 0.55 * zoomScale;
+    const camY = Math.max(0.65, me.y + (mobile ? 1.85 : 1.55) + jumpY * 0.30 + Math.sin(fp) * effZoom);
+    const sideOff = (mobile ? 0.24 : 0.55) * zoomScale;
 
     targetPos = [
       me.x - cfx * horiz + crx * sideOff,
@@ -428,22 +471,23 @@ function updateCamera(dt) {
 
     targetLook = [
       me.x + cfx * 4.2,
-      Math.max(0.45, me.y + 1.45 + jumpY * 0.45 - Math.sin(fp) * 1.45),
+      Math.max(0.45, me.y + (mobile ? 1.28 : 1.45) + jumpY * 0.45 - Math.sin(fp) * 1.45),
       me.z + cfz * 4.2
     ];
+    const baseFreeFov = mobile ? (isPortrait ? 60 : 56) : 52;
     if (me.state === ST.HEAVY_CHARGE || (me.state === ST.SPEAR_PIERCE && me.stateT < (me.pierceStartT || 0.12))) {
-      targetFov = 46;
+      targetFov = baseFreeFov - 5;
     } else if (me.state === ST.SPEAR_PIERCE) {
-      targetFov = me.pierceIsFull ? 59 : 56;
+      targetFov = baseFreeFov + (me.pierceIsFull ? 6 : 4);
     } else if (me.state === ST.THRUST || me.state === ST.FEINT_WRAP || (me.state === ST.FEINT && me.isDashFeint)) {
-      targetFov = 58;
+      targetFov = baseFreeFov + 5;
     } else {
-      targetFov = 52;
+      targetFov = baseFreeFov;
     }
-    customPosRate = isPassMove ? 4.4 : (me.state === ST.THRUST ? 7.0 : 16.5);
-    customLookRate = isPassMove ? 9.0 : 16.5;
+    customPosRate = isPassMove ? (mobile ? 6.2 : 4.8) : (me.state === ST.THRUST ? 8.5 : 17.5);
+    customLookRate = isPassMove ? 11.0 : 17.5;
   } else {
-    // 过肩锁定视角：极坐标连续环绕 + 穿行/换位延迟跟随展示（彻底消除对位 180° 剧烈晃动！）
+    // 过肩锁定视角：极坐标连续环绕 + 穿行延迟跟随展示 + 动作结束快速顺滑回镜
     camState.execBaseYaw = null;
     const me = getMe(), op = getOpp();
     const dx = op.x - me.x, dz = op.z - me.z;
@@ -462,7 +506,9 @@ function updateCamera(dt) {
     }
 
     const sc = camState.showcase;
-    const detected = detectPassThroughMove(me, op);
+    const detected = detectPassThroughMove(me, op, mobile);
+    const playerMoving = (Math.abs(me.moveInput.f) + Math.abs(me.moveInput.r)) > 0.18 ||
+      (typeof mobileControls !== 'undefined' && mobileControls.enabled && Math.hypot(mobileControls.joyF, mobileControls.joyR) > 0.18);
 
     // 1. 穿行动作状态机推进
     if (detected) {
@@ -470,91 +516,97 @@ function updateCamera(dt) {
         sc.isActive = true;
         sc.activeKey = detected.key;
         sc.style = detected.style;
-        // 锁定触发瞬间镜头朝向并保持在当前右肩同侧（严格遵守 180° 镜头轴线法则）
-        sc.holdYaw = camState.lockYaw;
+        // 锁定触发瞬间镜头朝向并保持在同侧（严格遵守 180° 轴线法则）
+        sc.holdYaw = normAngle(camState.lockYaw + camState.manualYawBias);
+        camState.manualYawBias = 0;
+        camState.manualYawBiasHold = 0;
         sc.sideSign = 1;
         sc.orbitDir = 1;
         sc.catchupTimer = 0;
-        sc.catchupDur = detected.catchupDur || 0.68;
+        sc.catchupDur = detected.catchupDur || (mobile ? 0.30 : 0.38);
       }
-      sc.sideOffset = lerp(sc.sideOffset, detected.sideOffset, Math.min(1, dt * 9));
-      sc.extraDist = lerp(sc.extraDist, detected.extraDist, Math.min(1, dt * 8));
-      sc.extraHeight = lerp(sc.extraHeight, detected.extraHeight, Math.min(1, dt * 9));
-      sc.lookLiftY = lerp(sc.lookLiftY, detected.lookLiftY, Math.min(1, dt * 11));
-      sc.pivotWeight = lerp(sc.pivotWeight, detected.pivotWeight, Math.min(1, dt * 9));
+      sc.sideOffset = lerp(sc.sideOffset, detected.sideOffset, Math.min(1, dt * 10));
+      sc.extraDist = lerp(sc.extraDist, detected.extraDist, Math.min(1, dt * 9));
+      sc.extraHeight = lerp(sc.extraHeight, detected.extraHeight, Math.min(1, dt * 10));
+      sc.lookLiftY = lerp(sc.lookLiftY, detected.lookLiftY, Math.min(1, dt * 12));
+      sc.pivotWeight = lerp(sc.pivotWeight, detected.pivotWeight, Math.min(1, dt * 10));
       sc.posRate = detected.posRate;
       sc.yawRate = detected.yawRate;
-      sc.fovBoost = lerp(sc.fovBoost, detected.fovBoost, Math.min(1, dt * 9));
+      sc.fovBoost = lerp(sc.fovBoost, detected.fovBoost, Math.min(1, dt * 10));
       sc.lingerTimer = detected.lingerDur;
 
-      // 穿行期间仅微幅移向最佳侧翼展示角，绝不跟随翻转后的 duelYaw！
+      // 穿行期间仅柔和移向最佳侧翼展示角，绝不跟随翻转后的 duelYaw
       const showcaseYaw = normAngle(sc.holdYaw + sc.sideSign * sc.sideOffset);
       const sd = normAngle(showcaseYaw - camState.lockYaw);
-      camState.lockYaw = normAngle(camState.lockYaw + sd * (1 - Math.exp(-3.8 * dt)));
+      camState.lockYaw = normAngle(camState.lockYaw + sd * (1 - Math.exp(-(mobile ? 5.2 : 4.2) * dt)));
     } else if (sc.lingerTimer > 0) {
-      // 2. 穿行落位后延迟滞留：让收招/扎背/停步动作清晰定格后再缓缓绕转
+      // 2. 动作结束瞬间极短定格：一旦玩家推摇杆/WASD 立刻加倍衰减并迅速切入回镜
       sc.isActive = false;
-      sc.lingerTimer = Math.max(0, sc.lingerTimer - dt);
-      sc.lookLiftY = lerp(sc.lookLiftY, 0, Math.min(1, dt * 5));
-      sc.fovBoost = lerp(sc.fovBoost, 0, Math.min(1, dt * 5.5));
-      sc.posRate = lerp(sc.posRate, 4.4, Math.min(1, dt * 5));
+      const drainMult = playerMoving ? 2.4 : 1.0;
+      sc.lingerTimer = Math.max(0, sc.lingerTimer - dt * drainMult);
+      sc.lookLiftY = lerp(sc.lookLiftY, 0, Math.min(1, dt * 9));
+      sc.fovBoost = lerp(sc.fovBoost, 0, Math.min(1, dt * 9));
+      sc.posRate = lerp(sc.posRate, mobile ? 9.5 : 7.5, Math.min(1, dt * 9));
 
-      // 滞留期间极缓微调，避免僵硬定死
+      // 定格尾段已开始预启动外弧回转，避免“卡一下再转”的滞涩感
       let diff = normAngle(duelYaw - camState.lockYaw);
       if (sc.orbitDir > 0 && diff < -2.15) diff += TAU;
       else if (sc.orbitDir < 0 && diff > 2.15) diff -= TAU;
-      camState.lockYaw = normAngle(camState.lockYaw + diff * (1 - Math.exp(-0.65 * dt)));
+      const preTurn = mobile ? 2.6 : 1.8;
+      camState.lockYaw = normAngle(camState.lockYaw + diff * (1 - Math.exp(-preTurn * dt)));
 
       if (sc.lingerTimer <= 0) {
         sc.activeKey = null;
         sc.catchupTimer = sc.catchupDur;
         const curDiff = normAngle(duelYaw - camState.lockYaw);
-        sc.orbitDir = Math.abs(curDiff) > 2.15 ? 1 : (curDiff >= 0 ? 1 : -1);
+        sc.orbitDir = Math.abs(curDiff) > 2.25 ? 1 : (curDiff >= 0 ? 1 : -1);
       }
     } else if (sc.catchupTimer > 0) {
-      // 3. 延迟平滑外圈环绕归位：绕外弧顺滑转至角色新背身（永不抄近道穿模、永不在 ±π 抖动）
+      // 3. 动作结束快速外弧回镜：高响应 easeOutCubic 迅速归位至新背身（约 0.25~0.36s 完成全弧回镜）
       sc.isActive = false;
       sc.catchupTimer = Math.max(0, sc.catchupTimer - dt);
       const prog = 1.0 - sc.catchupTimer / Math.max(0.01, sc.catchupDur);
-      const easeP = smoothstep(prog);
+      const easeP = easeOutCubic(prog);
 
-      sc.sideOffset = lerp(sc.sideOffset, 0, Math.min(1, dt * 5.5));
-      sc.extraDist = lerp(sc.extraDist, 0, Math.min(1, dt * 5.0));
-      sc.extraHeight = lerp(sc.extraHeight, 0, Math.min(1, dt * 5.0));
-      sc.lookLiftY = lerp(sc.lookLiftY, 0, Math.min(1, dt * 6.5));
-      sc.pivotWeight = lerp(sc.pivotWeight, 0, Math.min(1, dt * 5.2));
-      sc.fovBoost = lerp(sc.fovBoost, 0, Math.min(1, dt * 6.0));
-      sc.posRate = lerp(4.6, 8.2, easeP);
+      const decayK = Math.min(1, dt * (mobile ? 12.5 : 10.5));
+      sc.sideOffset = lerp(sc.sideOffset, 0, decayK);
+      sc.extraDist = lerp(sc.extraDist, 0, decayK);
+      sc.extraHeight = lerp(sc.extraHeight, 0, decayK);
+      sc.lookLiftY = lerp(sc.lookLiftY, 0, Math.min(1, dt * 12));
+      sc.pivotWeight = lerp(sc.pivotWeight, 0, decayK);
+      sc.fovBoost = lerp(sc.fovBoost, 0, decayK);
+      sc.posRate = lerp(mobile ? 11.5 : 9.8, mobile ? 15.5 : 13.8, easeP);
 
       let diff = normAngle(duelYaw - camState.lockYaw);
       if (sc.orbitDir > 0 && diff < -2.15) diff += TAU;
       else if (sc.orbitDir < 0 && diff > 2.15) diff -= TAU;
-      const yawFollow = lerp(1.6, 6.2, easeP);
+      const yawFollow = mobile ? lerp(8.0, 15.8, easeP) : lerp(6.2, 13.8, easeP);
       let step = diff * (1 - Math.exp(-yawFollow * dt));
-      const maxStep = 5.2 * dt;
+      const maxStep = (mobile ? 12.4 : 10.4) * dt;
       step = clamp(step, -maxStep, maxStep);
       camState.lockYaw = normAngle(camState.lockYaw + step);
     } else {
-      // 4. 常规锁定追踪 + 近身擦肩/滑步错位防甩头缓冲
+      // 4. 常规锁定追踪 + 近身擦肩/滑步错位轻量缓冲
       sc.isActive = false;
       sc.activeKey = null;
-      sc.sideOffset = lerp(sc.sideOffset, 0, Math.min(1, dt * 7));
-      sc.extraDist = lerp(sc.extraDist, 0, Math.min(1, dt * 6));
-      sc.extraHeight = lerp(sc.extraHeight, 0, Math.min(1, dt * 6));
-      sc.lookLiftY = lerp(sc.lookLiftY, 0, Math.min(1, dt * 8));
-      sc.pivotWeight = lerp(sc.pivotWeight, 0, Math.min(1, dt * 7));
-      sc.fovBoost = lerp(sc.fovBoost, 0, Math.min(1, dt * 7));
-      sc.posRate = 8.2;
+      const decayK = Math.min(1, dt * 11);
+      sc.sideOffset = lerp(sc.sideOffset, 0, decayK);
+      sc.extraDist = lerp(sc.extraDist, 0, decayK);
+      sc.extraHeight = lerp(sc.extraHeight, 0, decayK);
+      sc.lookLiftY = lerp(sc.lookLiftY, 0, decayK);
+      sc.pivotWeight = lerp(sc.pivotWeight, 0, decayK);
+      sc.fovBoost = lerp(sc.fovBoost, 0, decayK);
+      sc.posRate = mobile ? 11.2 : 9.6;
 
       const frameJump = camState.prevDuelYaw !== null ? Math.abs(normAngle(duelYaw - camState.prevDuelYaw)) : 0;
       const errAbs = Math.abs(normAngle(duelYaw - camState.lockYaw));
       const anyoneDashing = (me.state === ST.DASH || op.state === ST.DASH);
-      if (frameJump > 0.42 || (errAbs > 1.38 && (dist < 2.9 || anyoneDashing))) {
-        if (camState.swapCushionTimer <= 0.05) {
+      if (frameJump > 0.45 || (errAbs > 1.45 && (dist < 2.8 || anyoneDashing))) {
+        if (camState.swapCushionTimer <= 0.04) {
           const rawErr = normAngle(duelYaw - camState.lockYaw);
-          camState.swapOrbitDir = Math.abs(rawErr) > 2.15 ? 1 : (rawErr >= 0 ? 1 : -1);
+          camState.swapOrbitDir = Math.abs(rawErr) > 2.25 ? 1 : (rawErr >= 0 ? 1 : -1);
         }
-        camState.swapCushionTimer = Math.max(camState.swapCushionTimer, 0.48);
+        camState.swapCushionTimer = Math.max(camState.swapCushionTimer, mobile ? 0.24 : 0.30);
       }
       if (camState.swapCushionTimer > 0) {
         camState.swapCushionTimer = Math.max(0, camState.swapCushionTimer - dt);
@@ -566,24 +618,27 @@ function updateCamera(dt) {
         else if (camState.swapOrbitDir < 0 && diff > 2.15) diff -= TAU;
       }
 
-      // 近身距离越近，水平旋转阻尼越大，杜绝贴身绕圈时镜头抽风
-      const closeDamp = clamp((dist - 0.55) / 1.75, 0.18, 1.0);
-      const cushionDamp = camState.swapCushionTimer > 0 ? 0.52 : 1.0;
-      const yawFollow = 8.2 * closeDamp * cushionDamp;
+      const closeDamp = clamp((dist - 0.50) / 1.65, 0.28, 1.0);
+      const cushionDamp = camState.swapCushionTimer > 0 ? 0.68 : 1.0;
+      const baseYawFollow = mobile ? 11.5 : 10.2;
+      const yawFollow = baseYawFollow * closeDamp * cushionDamp;
       let step = diff * (1 - Math.exp(-yawFollow * dt));
-      const maxRate = camState.swapCushionTimer > 0 ? 4.4 : 7.8;
+      const maxRate = camState.swapCushionTimer > 0 ? (mobile ? 8.2 : 7.0) : (mobile ? 10.8 : 9.6);
       step = clamp(step, -maxRate * dt, maxRate * dt);
       camState.lockYaw = normAngle(camState.lockYaw + step);
     }
 
     camState.prevDuelYaw = duelYaw;
 
-    // 锚点平滑延迟跟随（穿行时锚点向双方中点靠拢并滞后追随，完美呈现穿行轨迹）
+    // 锚点平滑跟随：穿行时滞后居中展示，回镜与常规战斗迅速紧跟
     const midX = lerp(me.x, op.x, 0.5);
     const midZ = lerp(me.z, op.z, 0.5);
     const wantAnchorX = lerp(me.x, midX, sc.pivotWeight);
     const wantAnchorZ = lerp(me.z, midZ, sc.pivotWeight);
-    const anchorSm = 1 - Math.exp(-(sc.activeKey ? sc.posRate * 1.15 : 10.5) * dt);
+    const anchorRate = sc.isActive
+      ? sc.posRate * 1.15
+      : (sc.catchupTimer > 0 ? (mobile ? 16.0 : 14.2) : (mobile ? 13.5 : 11.5));
+    const anchorSm = 1 - Math.exp(-anchorRate * dt);
     camState.anchorX = lerp(camState.anchorX, wantAnchorX, anchorSm);
     camState.anchorZ = lerp(camState.anchorZ, wantAnchorZ, anchorSm);
 
@@ -592,17 +647,25 @@ function updateCamera(dt) {
       me.state === ST.HEAVY_CHARGE ||
       (me.state === ST.SPEAR_PIERCE && me.stateT < (me.pierceStartT || 0.12))
     );
-    const coilDist = isChargingCoil ? -0.45 : 0;
+    const coilDist = isChargingCoil ? (mobile ? -0.32 : -0.45) : 0;
 
     const effDist = clamp(dist, 1.2, 13.5);
-    const fx = Math.sin(camState.lockYaw), fz = Math.cos(camState.lockYaw);
-    const rx = -fz, rz = fx; // Screen-right axis in WebGL right-handed coords
+    const viewYaw = normAngle(camState.lockYaw + (sc.isActive ? 0 : camState.manualYawBias));
+    const fx = Math.sin(viewYaw), fz = Math.cos(viewYaw);
+    const rx = -fz, rz = fx; // WebGL 右手系屏幕右向轴
 
-    const backDist = clamp((5.1 + effDist * 0.34) * zoomScale + sc.extraDist + coilDist, 2.9, 14.8);
-    // 穿行展示时收拢一部分偏置并把视角交由极坐标 sideOffset 掌控，画面更居中对称
+    // 手机端适配：略增基础视距与俯角高度、收敛右侧肩偏置，让双方稳稳落于摇杆/技能区之上的中央安全视野！
+    const portraitExtra = isPortrait ? clamp((1.05 - aspect) * 7.2 + Math.max(0, effDist - 4.5) * 0.48, 0, 5.2) : 0;
+    const mobileDistBoost = mobile ? (0.55 + portraitExtra) : 0;
+    const backDist = clamp((5.1 + effDist * 0.34) * zoomScale + sc.extraDist + coilDist + mobileDistBoost, 2.9, 17.5);
+
     const sideFade = 1.0 - clamp(sc.pivotWeight * 0.72, 0, 0.42);
-    const sideOff = clamp((1.85 + effDist * 0.08) * Math.min(1.35, zoomScale), 1.15, 3.1) * sideFade;
-    const height = clamp((2.85 + effDist * 0.12) * Math.pow(zoomScale, 0.72) + sc.extraHeight, 1.85, 7.6);
+    const mobileSideFactor = mobile ? (isPortrait ? 0.42 : 0.56) : 1.0;
+    const sideOff = clamp((1.85 + effDist * 0.08) * Math.min(1.35, zoomScale), 1.15, 3.1) * sideFade * mobileSideFactor;
+
+    const baseHeight = (2.85 + effDist * 0.12) * Math.pow(zoomScale, 0.72);
+    const mobileHeightBoost = mobile ? (baseHeight * 0.24 + 0.35) : 0;
+    const height = clamp(baseHeight + mobileHeightBoost + sc.extraHeight, 1.9, 8.2);
 
     targetPos = [
       camState.anchorX - fx * backDist + rx * sideOff,
@@ -612,32 +675,38 @@ function updateCamera(dt) {
     const cr = Math.hypot(targetPos[0], targetPos[2]);
     if (cr > 21.0) { targetPos[0] *= 21.0 / cr; targetPos[2] *= 21.0 / cr; }
 
-    // 视线焦心在双方之间柔和过渡，穿行高跃时自动抬高视线
+    // 手机端将焦心 Y 略微下压 0.16m，使两位侠客整体上移至屏幕中上方（避开左下摇杆与右下 MOBA 技能区！）
     const lookOpWeight = sc.style === 'spear_pierce' ? 0.46 : 0.52;
     const meJump = (me.pose && me.pose.jumpY) || 0;
     const opJump = (op.pose && op.pose.jumpY) || 0;
     const autoJumpLift = Math.max(meJump, opJump) * 0.28;
+    const baseLookY = mobile ? 1.18 : 1.35;
     targetLook = [
       lerp(me.x, op.x, lookOpWeight),
-      1.35 + Math.max(sc.lookLiftY, autoJumpLift),
+      baseLookY + Math.max(sc.lookLiftY, autoJumpLift),
       lerp(me.z, op.z, lookOpWeight)
     ];
 
+    const baseFov = mobile ? (isPortrait ? 63 : 54) : 50;
     if (isChargingCoil) {
-      targetFov = 45.5;
-    } else if (sc.activeKey || sc.fovBoost > 0.2) {
-      targetFov = 50 + sc.fovBoost;
+      targetFov = baseFov - (mobile ? 3.5 : 4.5);
+    } else if (sc.isActive || sc.fovBoost > 0.2) {
+      targetFov = baseFov + sc.fovBoost;
     } else if (me.state === ST.FEINT && me.isDashFeint) {
-      targetFov = 56;
+      targetFov = baseFov + (mobile ? 4.2 : 6.0);
     } else {
-      targetFov = 50;
+      targetFov = baseFov;
     }
 
-    customPosRate = sc.activeKey ? sc.posRate : (sc.lingerTimer > 0 ? sc.posRate : (sc.catchupTimer > 0 ? sc.posRate : 7.8));
-    customLookRate = sc.activeKey ? Math.max(5.5, sc.posRate * 2.1) : 9.0;
+    customPosRate = sc.isActive
+      ? sc.posRate
+      : (sc.lingerTimer > 0 ? sc.posRate : (sc.catchupTimer > 0 ? sc.posRate : (mobile ? 11.2 : 9.4)));
+    customLookRate = sc.isActive
+      ? Math.max(6.5, sc.posRate * 2.1)
+      : (sc.catchupTimer > 0 ? 14.5 : (mobile ? 12.0 : 10.2));
   }
 
-  const posRate = isDeathOverhead ? 3.8 : (customPosRate !== null ? customPosRate : 7.5);
+  const posRate = isDeathOverhead ? 3.8 : (customPosRate !== null ? customPosRate : 8.5);
   const lookRate = isDeathOverhead ? 3.8 : (customLookRate !== null ? customLookRate : posRate);
   const smPos = 1 - Math.exp(-posRate * dt);
   const smLook = 1 - Math.exp(-lookRate * dt);
@@ -646,7 +715,7 @@ function updateCamera(dt) {
     game.camPos[i] = lerp(game.camPos[i], targetPos[i], smPos);
     game.camTarget[i] = lerp(game.camTarget[i], targetLook[i], smLook);
   }
-  game.camFov = lerp(game.camFov, targetFov, 1 - Math.exp(-6.5 * dt));
+  game.camFov = lerp(game.camFov, targetFov, 1 - Math.exp(-8.0 * dt));
 
   // === 叠加打击感：远近震荡 + 多频局部立体抖动 + 方向冲击 + 微倾角 ===
   const j = camState.juice;
@@ -656,7 +725,7 @@ function updateCamera(dt) {
   const vdLen = Math.hypot(vdX, vdY, vdZ) || 1;
   vdX /= vdLen; vdY /= vdLen; vdZ /= vdLen;
 
-  // 相机局部右轴与上轴（cr × vd = 屏幕向上正交轴，用于在屏幕平面内产生真实手持式震动）
+  // 相机局部右轴与上轴（cr × vd = 屏幕向上正交轴）
   let crX = -vdZ, crZ = vdX;
   const crLen = Math.hypot(crX, crZ) || 1;
   crX /= crLen; crZ /= crLen;
@@ -670,7 +739,6 @@ function updateCamera(dt) {
     if (j.trauma > 0.004) {
       const amp = j.trauma * Math.sqrt(j.trauma) * 0.44;
       const p = j.phase;
-      // 三组互质频率谐波叠加：低频重沉感 + 中频冲击 + 高频金属脆震
       const nR = Math.sin(p * 1.00 + 0.3) * 0.55 + Math.sin(p * 1.73 + 1.9) * 0.30 + Math.cos(p * 2.67) * 0.15;
       const nU = Math.cos(p * 1.19 + 0.8) * 0.55 + Math.sin(p * 1.91 + 2.4) * 0.30 + Math.sin(p * 2.93) * 0.15;
       const nF = Math.sin(p * 0.87 + 1.4) * 0.50 + Math.cos(p * 2.13 + 0.5) * 0.50;
@@ -680,7 +748,6 @@ function updateCamera(dt) {
       sx += crX * rOff + cuX * uOff + vdX * fOff;
       sy += cuY * uOff + vdY * fOff;
       sz += crZ * rOff + cuZ * uOff + vdZ * fOff;
-      // 视线焦点跟随 28% 微抖，避免画面纯平移失真
       tsx = sx * 0.28;
       tsy = sy * 0.28;
       tsz = sz * 0.28;
@@ -691,7 +758,7 @@ function updateCamera(dt) {
     sy -= vdY * j.zoomOffset * 0.65;
     sz -= vdZ * j.zoomOffset;
 
-    // 方向性重击位移弹簧（如惊魂坠月砸的垂直下坠震地！）
+    // 方向性重击位移弹簧
     sx += j.kickX;
     sy += j.kickY;
     sz += j.kickZ;
@@ -699,13 +766,13 @@ function updateCamera(dt) {
   }
 
   const eyeX = game.camPos[0] + sx;
-  const eyeY = Math.max(0.52, game.camPos[1] + sy);
+  const eyeY = Math.max(0.55, game.camPos[1] + sy);
   const eyeZ = game.camPos[2] + sz;
   const lookX = game.camTarget[0] + tsx;
   const lookY = Math.max(0.35, game.camTarget[1] + tsy);
   const lookZ = game.camTarget[2] + tsz;
 
-  // 微幅倾角 (Dutch Roll) 增强斩击与格挡张力
+  // 微幅倾角 (Dutch Roll)
   const roll = (!isDeathOverhead && game.mode !== 'title') ? j.rollOffset : 0;
   const upX = crX * Math.sin(roll);
   const upY = Math.cos(roll);
@@ -716,9 +783,8 @@ function updateCamera(dt) {
   game.letterbox = lerp(game.letterbox, wantBox, Math.min(1, dt * 8));
 
   const effFov = (!isDeathOverhead && game.mode !== 'title')
-    ? clamp(game.camFov + j.fovOffset, 34, 72)
+    ? clamp(game.camFov + j.fovOffset, 34, 74)
     : game.camFov;
-  const aspect = glCanvas.width / Math.max(1, glCanvas.height);
   m4Perspective(game.projMat, (effFov * PI) / 180, aspect, 0.15, 140);
   m4LookAt(
     game.viewMat,

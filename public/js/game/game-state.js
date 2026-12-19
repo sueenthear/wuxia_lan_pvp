@@ -10,6 +10,10 @@ const camState = {
   pointerLocked: false,    // Synced with document.pointerLockElement
   freeYaw: 0,              // Camera facing yaw in unlocked action-cam mode
   freePitch: 0.28,         // Camera pitch angle (-0.18 .. 0.96)
+  freeYawVel: 0,           // Mobile touch-drag inertial yaw velocity (rad/s)
+  freePitchVel: 0,         // Mobile touch-drag inertial pitch velocity (rad/s)
+  manualYawBias: 0,        // Subtle mobile locked-on canvas-drag yaw offset (auto-recenters)
+  manualYawBiasHold: 0,    // Hold timer before manualYawBias eases back to 0
   zoomDist: 6.2,           // Scroll-wheel target distance (3.4 .. 11.8)
   currentZoom: 6.2,        // Smoothly lerped camera distance
   lockedEnemyIdx: 0,       // Active locked enemy index (for 1v3 三英战吕布)

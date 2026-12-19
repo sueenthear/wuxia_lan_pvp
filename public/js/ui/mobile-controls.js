@@ -155,6 +155,10 @@ const mobileControls = {
     this.heavyDragToDash = false;
     this.camPointers.clear();
     this.pinchPrevDist = null;
+    if (typeof camState !== 'undefined') {
+      camState.freeYawVel = 0;
+      camState.freePitchVel = 0;
+    }
     const btns = [
       this.els.btnFeint, this.els.btnDash, this.els.btnHeavy,
       this.els.btnParry, this.els.btnSkill, this.els.btnSwitch, this.els.btnExec
@@ -459,9 +463,14 @@ const mobileControls = {
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.enabled || game.mode !== 'playing') return;
       if (e.pointerType === 'touch') this.lastTouchTs = performance.now();
-      // 允许触屏单指/双指以及触屏预览模式下鼠标拖拽画布控制自由视角
+      // 允许触屏单指/双指以及触屏预览模式下鼠标拖拽画布控制镜头
       e.preventDefault();
-      this.camPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      camState.freeYawVel = 0;
+      camState.freePitchVel = 0;
+      this.camPointers.set(e.pointerId, {
+        x: e.clientX, y: e.clientY,
+        t: performance.now(), vyaw: 0, vpitch: 0
+      });
       if (this.camPointers.size >= 2) {
         this.pinchPrevDist = getPinchDist();
       }
@@ -474,31 +483,52 @@ const mobileControls = {
       if (game.mode !== 'playing' || getMe().state === ST.DEAD) return;
 
       const prev = this.camPointers.get(e.pointerId);
-      const dx = e.clientX - prev.x;
-      const dy = e.clientY - prev.y;
+      const now = performance.now();
+      const dtSec = clamp((now - prev.t) / 1000, 0.008, 0.08);
+      const dx = clamp(e.clientX - prev.x, -110, 110);
+      const dy = clamp(e.clientY - prev.y, -110, 110);
       prev.x = e.clientX;
       prev.y = e.clientY;
+      prev.t = now;
+
+      const refSpan = clamp(Math.min(window.innerWidth || 390, window.innerHeight || 390), 320, 900);
 
       if (this.camPointers.size >= 2) {
         const curDist = getPinchDist();
         if (this.pinchPrevDist !== null && curDist !== null) {
           const delta = curDist - this.pinchPrevDist;
-          if (Math.abs(delta) > 1.5) {
-            camState.zoomDist = clamp(camState.zoomDist - delta * 0.022, 3.4, 11.8);
+          if (Math.abs(delta) > 1.2) {
+            camState.zoomDist = clamp(camState.zoomDist - delta * (10.5 / refSpan), 3.4, 11.8);
             this.pinchPrevDist = curDist;
             updateCamModeHUD();
             if (typeof tutorial !== 'undefined' && tutorial.active) tutorial.onEvent('zoom');
           }
         }
       } else if (!camState.targetLocked) {
-        camState.freeYaw = normAngle(camState.freeYaw - dx * 0.0068);
-        camState.freePitch = clamp(camState.freePitch + dy * 0.0052, -0.18, 0.96);
+        // 屏幕自适应灵敏度 + 速度估计（松手后自动衔接平滑惯性滑行）
+        const dYaw = -dx * (2.65 / refSpan);
+        const dPitch = dy * (1.95 / refSpan);
+        camState.freeYaw = normAngle(camState.freeYaw + dYaw);
+        camState.freePitch = clamp(camState.freePitch + dPitch, -0.16, 0.94);
+        prev.vyaw = lerp(prev.vyaw, dYaw / dtSec, 0.55);
+        prev.vpitch = lerp(prev.vpitch, dPitch / dtSec, 0.55);
+      } else {
+        // 锁定模式下支持单指轻滑微调水平观察角（松手片刻后自动回正，方便手机端避开遮挡）
+        const dBias = -dx * (1.85 / refSpan);
+        camState.manualYawBias = clamp(camState.manualYawBias + dBias, -0.92, 0.92);
+        camState.manualYawBiasHold = 0.72;
       }
     });
 
     const endCamPointer = (e) => {
       if (!this.camPointers.has(e.pointerId)) return;
+      const prev = this.camPointers.get(e.pointerId);
+      const wasSingle = (this.camPointers.size === 1);
       this.camPointers.delete(e.pointerId);
+      if (wasSingle && !camState.targetLocked && prev && (performance.now() - prev.t) < 80) {
+        camState.freeYawVel = clamp(prev.vyaw * 0.62, -7.2, 7.2);
+        camState.freePitchVel = clamp(prev.vpitch * 0.50, -4.2, 4.2);
+      }
       this.pinchPrevDist = this.camPointers.size >= 2 ? getPinchDist() : null;
     };
     canvas.addEventListener('pointerup', endCamPointer);
